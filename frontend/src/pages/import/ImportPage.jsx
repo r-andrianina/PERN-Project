@@ -5,7 +5,7 @@ import { useState, useRef } from 'react';
 import {
   Upload, FileSpreadsheet, CheckCircle2, XCircle, AlertTriangle,
   ChevronDown, ChevronRight, Info, Clock, PlusCircle, Download,
-  Search, ArrowLeft, ShieldCheck,
+  Search, ArrowLeft, ShieldCheck, Ban,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import api from '../../api/axios';
@@ -13,6 +13,7 @@ import { Card, PageHeader, Badge, Spinner } from '../../components/ui';
 import SpecimenIcon from '../../components/SpecimenIcon';
 import { useT, interpolate } from '../../lib/i18n';
 import { toast } from '../../lib/toast';
+import HistoriqueImports from './HistoriqueImports';
 
 const TEMPLATE_ENDPOINTS = {
   moustique: '/import/template/moustiques',
@@ -55,10 +56,67 @@ function refuserFichier(file) {
 }
 
 const getTypes = (t) => [
-  { key: 'moustique', label: t('importPage.typeMoustiques'), validateEndpoint: '/import/moustiques/validate', importEndpoint: '/import/moustiques', available: true },
-  { key: 'tique',     label: t('importPage.typeTiques'),     validateEndpoint: null, importEndpoint: null, available: false },
-  { key: 'puce',      label: t('importPage.typePuces'),      validateEndpoint: null, importEndpoint: null, available: false },
+  { key: 'moustique', label: t('importPage.typeMoustiques'), validateEndpoint: '/import/moustiques/validate', importEndpoint: '/import/moustiques', toFixEndpoint: '/import/moustiques/lignes-a-corriger', available: true },
+  { key: 'tique',     label: t('importPage.typeTiques'),     validateEndpoint: null, importEndpoint: null, toFixEndpoint: null, available: false },
+  { key: 'puce',      label: t('importPage.typePuces'),      validateEndpoint: null, importEndpoint: null, toFixEndpoint: null, available: false },
 ];
+
+function formulaire(file) {
+  const fd = new FormData();
+  fd.append('file', file);
+  return fd;
+}
+
+// Une réponse d'erreur demandée en `blob` arrive… en Blob : il faut la relire
+// pour en extraire le message JSON du backend.
+async function messageErreurBlob(err) {
+  const data = err.response?.data;
+  if (data instanceof Blob) {
+    try { return JSON.parse(await data.text())?.error ?? null; } catch { return null; }
+  }
+  return data?.error ?? null;
+}
+
+/** Propose un Blob au téléchargement sous le nom donné. */
+function enregistrerBlob(blob, nom) {
+  const url  = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href     = url;
+  link.download = nom;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+}
+
+/** Fichier joint en base64 au résultat d'import → Blob .xlsx. */
+function base64VersBlob(base64) {
+  const binaire = atob(base64);
+  const octets  = new Uint8Array(binaire.length);
+  for (let i = 0; i < binaire.length; i++) octets[i] = binaire.charCodeAt(i);
+  return new Blob([octets], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+}
+
+/** Encadré « N ligne(s) refusée(s) à corriger » + bouton de téléchargement. */
+function PanneauACorriger({ n, hint, onDownload, busy = false, disabled = false }) {
+  const t = useT();
+  return (
+    <div className="flex flex-col sm:flex-row sm:items-center gap-3 p-4 my-4 rounded-xl border border-danger/25 bg-danger/5">
+      <div className="w-10 h-10 rounded-lg bg-danger/10 flex items-center justify-center flex-shrink-0">
+        <FileSpreadsheet size={20} className="text-danger" />
+      </div>
+      <div className="flex-1 min-w-0">
+        <p className="text-sm font-semibold text-fg">{interpolate(t('importPage.toFixTitle'), { n })}</p>
+        <p className="text-xs text-fg-muted mt-0.5">{hint}</p>
+      </div>
+      <button type="button" onClick={onDownload} disabled={busy || disabled}
+        className="btn-secondary text-sm flex items-center gap-2 flex-shrink-0 disabled:opacity-50 disabled:cursor-not-allowed">
+        {busy ? <Spinner size={14} /> : <Download size={14} />}
+        {t('importPage.toFixBtn')}
+      </button>
+    </div>
+  );
+}
 
 const getCodeLabels = (t) => ({
   DOUBLON:                  t('importPage.codeDoublon'),
@@ -265,7 +323,7 @@ function TruncationNotice({ n }) {
 
 // ── Phase 1 — Sélection du fichier ──────────────────────────────
 
-function PhaseSelect({ file, setFile, onAnalyse, loading, error, type, reset }) {
+function PhaseSelect({ file, setFile, onAnalyse, loading, progression, error, type, reset }) {
   const t = useT();
   return (
     <>
@@ -303,12 +361,40 @@ function PhaseSelect({ file, setFile, onAnalyse, loading, error, type, reset }) 
         </button>
 
         {loading && (
-          <Card padding="sm" className="text-center">
-            <Spinner.Block label={t('importPage.verifyingData')} height="h-16" />
+          <Card padding="sm">
+            <Progression progression={progression} labelTraitement={t('importPage.verifyingData')} />
           </Card>
         )}
       </div>
     </>
+  );
+}
+
+// ── Progression d'un envoi ───────────────────────────────────────
+// Deux temps : l'ENVOI du fichier, mesurable (pourcentage), puis le
+// TRAITEMENT côté serveur, qui ne l'est pas — d'où une barre animée sans
+// pourcentage. Sur une connexion lente (terrain, VPN), c'est l'envoi qui
+// dure : sans cette barre, rien ne distinguait une attente d'un blocage.
+function Progression({ progression, labelTraitement }) {
+  const t = useT();
+  const envoi = progression?.etape === 'envoi';
+  const pct   = envoi ? (progression.pct ?? 0) : 100;
+  return (
+    <div className="py-2" role="status" aria-live="polite">
+      <div className="flex items-center justify-between text-xs mb-1.5">
+        <span className="flex items-center gap-2 text-fg-muted">
+          <Spinner size={13} />
+          {envoi ? t('importPage.uploadingLabel') : labelTraitement}
+        </span>
+        {envoi && <span className="font-mono text-fg-subtle">{pct} %</span>}
+      </div>
+      <div className="h-1.5 rounded-full bg-surface-3 overflow-hidden">
+        <div
+          className={`h-full rounded-full bg-primary transition-all duration-300 ${envoi ? '' : 'animate-pulse'}`}
+          style={{ width: `${pct}%` }}
+        />
+      </div>
+    </div>
   );
 }
 
@@ -387,11 +473,12 @@ function ColumnMapping({ colonnes }) {
 
 // ── Phase 2 — Rapport de validation ─────────────────────────────
 
-function PhaseReport({ report, file, onBack, onConfirm, loading, error }) {
+function PhaseReport({ report, file, onBack, onConfirm, loading, progression, error, onDownloadToFix, downloading }) {
   const t = useT();
   const codeLabels = getCodeLabels(t);
   const hasErrors   = report.erreurs > 0;
   const allInvalid  = report.valid === 0;
+  const deja        = report.dejaImporte;
 
   return (
     <Card padding="md">
@@ -464,6 +551,36 @@ function PhaseReport({ report, file, onBack, onConfirm, loading, error }) {
         </div>
       )}
 
+      {/* Fichier déjà importé : annoncé AVANT le clic, avec le recours */}
+      {deja && (
+        <div className="flex items-start gap-3 p-4 mb-4 rounded-xl border border-danger/25 bg-danger/5">
+          <Ban size={18} className="text-danger flex-shrink-0 mt-0.5" />
+          <div className="text-xs text-fg-muted space-y-1">
+            <p className="text-sm font-semibold text-fg">{t('importPage.alreadyImportedTitle')}</p>
+            <p>
+              {interpolate(t('importPage.alreadyImportedDetail'), {
+                date:    new Date(deja.date).toLocaleDateString(),
+                par:     deja.par,
+                n:       deja.importes ?? '?',
+                mission: deja.ordreMission ?? '?',
+              })}
+            </p>
+            <p>{report.peutForcer ? t('importPage.alreadyImportedForceHint') : t('importPage.alreadyImportedNoRight')}</p>
+          </div>
+        </div>
+      )}
+
+      {/* Lignes refusées → fichier Excel à corriger puis réimporter */}
+      {report.lignesACorriger > 0 && (
+        <PanneauACorriger
+          n={report.lignesACorriger}
+          hint={t('importPage.toFixHint')}
+          onDownload={onDownloadToFix}
+          busy={downloading}
+          disabled={loading}
+        />
+      )}
+
       {/* Logs détaillés */}
       <LogTable logs={report.logs} defaultTab={report.erreurs > 0 ? 'erreur' : 'avertissement'} />
       <TruncationNotice n={report.logsTronques} />
@@ -481,8 +598,8 @@ function PhaseReport({ report, file, onBack, onConfirm, loading, error }) {
           <ArrowLeft size={14} /> {t('importPage.modifyFileBtn')}
         </button>
 
-        {!allInvalid && (
-          <button onClick={onConfirm} disabled={loading}
+        {!allInvalid && !deja && (
+          <button onClick={() => onConfirm(false)} disabled={loading}
             className="btn-primary text-sm flex items-center gap-2">
             {loading
               ? <><Spinner size={14} /> {t('importPage.importingLabel')}</>
@@ -490,11 +607,23 @@ function PhaseReport({ report, file, onBack, onConfirm, loading, error }) {
             }
           </button>
         )}
+
+        {/* Déjà importé : seul un superviseur/admin peut passer outre. Le
+            serveur refait ce contrôle — ce bouton n'est qu'un confort. */}
+        {deja && report.peutForcer && (
+          <button onClick={() => onConfirm(true)} disabled={loading}
+            className="btn-secondary text-sm flex items-center gap-2 border-danger/40 text-danger">
+            {loading
+              ? <><Spinner size={14} /> {t('importPage.importingLabel')}</>
+              : <><Upload size={14} /> {t('importPage.forceImportBtn')}</>
+            }
+          </button>
+        )}
       </div>
 
       {loading && (
         <div className="mt-3">
-          <Spinner.Block label={t('importPage.importingHint')} height="h-12" />
+          <Progression progression={progression} labelTraitement={t('importPage.importingHint')} />
         </div>
       )}
     </Card>
@@ -578,6 +707,20 @@ function PhaseResult({ result, reset }) {
 
       <LogTable logs={allLogs} />
       <TruncationNotice n={result.logsTronques} />
+
+      {/* Lignes refusées par l'import → fichier à corriger, produit par
+          l'import lui-même (une nouvelle analyse verrait les lignes qui
+          viennent d'entrer comme doublons). */}
+      {result.fichierACorriger && (
+        <PanneauACorriger
+          n={result.fichierACorriger.lignes}
+          hint={t('importPage.toFixAfterImportHint')}
+          onDownload={() => enregistrerBlob(
+            base64VersBlob(result.fichierACorriger.base64),
+            result.fichierACorriger.nom,
+          )}
+        />
+      )}
 
       <div className="flex gap-2 mt-4 pt-4 border-t border-border">
         <button onClick={reset} className="btn-secondary text-sm">{t('importPage.importAnotherFile')}</button>
@@ -711,9 +854,27 @@ export default function ImportPage() {
 
   const [analyzing, setAnalyzing]   = useState(false);
   const [importing, setImporting]   = useState(false);
+  const [downloading, setDownloading] = useState(false);
   const [error, setError]           = useState(null);
+  // { etape: 'envoi', pct } puis { etape: 'traitement' } — cf. <Progression>
+  const [progression, setProgression] = useState(null);
+  // Incrémenté après chaque import réussi : relance l'historique.
+  const [versionHistorique, setVersionHistorique] = useState(0);
 
   const type = types.find(ty => ty.key === activeType);
+
+  // Options axios communes à l'analyse et à l'import : suivi de l'envoi.
+  // `total` peut manquer (proxy qui retire Content-Length) : on reste alors
+  // à 0 % jusqu'à la fin de l'envoi plutôt que d'inventer un pourcentage.
+  const suiviEnvoi = {
+    headers: { 'Content-Type': 'multipart/form-data' },
+    onUploadProgress: (e) => {
+      const fini = e.total ? e.loaded >= e.total : false;
+      setProgression(fini
+        ? { etape: 'traitement' }
+        : { etape: 'envoi', pct: e.total ? Math.round((e.loaded * 100) / e.total) : 0 });
+    },
+  };
 
   const reset = () => {
     setFile(null);
@@ -744,42 +905,66 @@ export default function ImportPage() {
     if (!file || !type.available) return;
     setAnalyzing(true);
     setError(null);
-
-    const formData = new FormData();
-    formData.append('file', file);
+    setProgression({ etape: 'envoi', pct: 0 });
 
     try {
-      const r = await api.post(type.validateEndpoint, formData, {
-        headers: { 'Content-Type': 'multipart/form-data' },
-      });
+      const r = await api.post(type.validateEndpoint, formulaire(file), suiviEnvoi);
       setReport(r.data);
       setPhase('report');
     } catch (err) {
       setError(err.response?.data?.error || t('importPage.analysisErrorGeneric'));
     } finally {
       setAnalyzing(false);
+      setProgression(null);
+    }
+  };
+
+  // Fichier Excel des seules lignes refusées. Proposé depuis le RAPPORT, donc
+  // avant l'import : analysé après, le fichier d'origine verrait ses lignes
+  // valides refusées comme doublons de ce qui vient d'entrer.
+  const telechargerLignesACorriger = async () => {
+    if (!file || !type.toFixEndpoint) return;
+    setDownloading(true);
+    try {
+      const r = await api.post(type.toFixEndpoint, formulaire(file), {
+        headers: { 'Content-Type': 'multipart/form-data' },
+        responseType: 'blob',
+      });
+      enregistrerBlob(r.data, `${file.name.replace(/\.xlsx$/i, '')}_a_corriger.xlsx`);
+    } catch (err) {
+      toast.error((await messageErreurBlob(err)) || t('importPage.toFixDownloadError'));
+    } finally {
+      setDownloading(false);
     }
   };
 
   // Phase 2 → 3 : import confirmé
-  const handleImport = async () => {
+  // `force` : ré-import d'un fichier déjà passé, décidé sciemment par un
+  // superviseur ou un admin (le serveur le refuse aux autres et le trace).
+  const handleImport = async (force = false) => {
     if (!file || !type.available) return;
     setImporting(true);
     setError(null);
-
-    const formData = new FormData();
-    formData.append('file', file);
+    setProgression({ etape: 'envoi', pct: 0 });
 
     try {
-      const r = await api.post(type.importEndpoint, formData, {
-        headers: { 'Content-Type': 'multipart/form-data' },
-      });
+      const url = force ? `${type.importEndpoint}?force=true` : type.importEndpoint;
+      const r = await api.post(url, formulaire(file), suiviEnvoi);
       setResult(r.data);
       setPhase('done');
+      setVersionHistorique((v) => v + 1);
     } catch (err) {
+      // Importé par quelqu'un d'autre entre l'analyse et le clic : on affiche
+      // l'encadré « déjà importé » plutôt qu'un message brut.
+      const deja = err.response?.status === 409 ? err.response.data?.dejaImporte : null;
+      if (deja) {
+        setReport((r) => ({ ...r, dejaImporte: deja }));
+        return;
+      }
       setError(err.response?.data?.error || err.response?.data?.message || t('importPage.importErrorGeneric'));
     } finally {
       setImporting(false);
+      setProgression(null);
     }
   };
 
@@ -831,6 +1016,7 @@ export default function ImportPage() {
               file={file} setFile={choisirFichier}
               onAnalyse={handleAnalyse}
               loading={analyzing}
+              progression={progression}
               error={error}
               type={type}
               activeType={activeType} setActiveType={setActiveType}
@@ -845,13 +1031,20 @@ export default function ImportPage() {
               onBack={() => { setPhase('select'); setError(null); }}
               onConfirm={handleImport}
               loading={importing}
+              progression={progression}
               error={error}
+              onDownloadToFix={telechargerLignesACorriger}
+              downloading={downloading}
             />
           )}
 
           {phase === 'done' && result && (
             <PhaseResult result={result} reset={reset} />
           )}
+
+          {/* Pas pendant le rapport : il pousserait vers le bas les boutons
+              d'action, qui sont l'étape suivante. */}
+          {phase !== 'report' && <HistoriqueImports version={versionHistorique} />}
         </div>
 
         <Sidebar activeType={activeType} />

@@ -1664,6 +1664,29 @@ export const translations = {
       colHeure:         'Heure (fin créneau)',
       colOrgane:        'Organe',
       colNotes:         'Remarques',
+      // — Lignes à corriger —
+      toFixTitle:         '{n} ligne(s) refusée(s) à corriger',
+      toFixHint:          'Téléchargez-les dans un fichier Excel : cellules fautives en rouge, problème expliqué en commentaire et dans la colonne PROBLEMES. Importez d\'abord les lignes valides, puis corrigez ce fichier dans Excel et importez-le à son tour.',
+      toFixBtn:           'Télécharger les lignes à corriger',
+      toFixDownloadError: 'Impossible de télécharger le fichier des lignes à corriger.',
+      toFixAfterImportHint: 'Ces lignes n\'ont pas été importées. Téléchargez-les, corrigez-les dans Excel (cellules en rouge, problème expliqué dans la colonne PROBLEMES), puis importez ce fichier.',
+      // — Fichier déjà importé —
+      alreadyImportedTitle:     'Ce fichier a déjà été importé',
+      alreadyImportedDetail:    'Le {date} par {par} : {n} spécimen(s), mission {mission}. Le réimporter créerait des doublons impossibles à distinguer des originaux.',
+      alreadyImportedForceHint: 'Si des spécimens ont été supprimés depuis et doivent être recréés, vous pouvez forcer l\'import : l\'opération sera tracée dans le journal d\'audit.',
+      alreadyImportedNoRight:   'Seul un superviseur ou un administrateur peut forcer un nouvel import. Si vous avez corrigé le fichier, enregistrez-le et redéposez-le : il sera alors accepté.',
+      forceImportBtn:           'Importer quand même',
+      // — Progression —
+      uploadingLabel:   'Envoi du fichier…',
+      // — Historique —
+      historyTitle:     'Derniers imports',
+      historyMine:      'les vôtres',
+      historyAll:       'tous les utilisateurs',
+      historyEmpty:     'Aucun import pour l\'instant.',
+      historyNoName:    'Fichier sans nom',
+      historyMore:      'Afficher plus',
+      historyForced:    'forcé',
+      historyForcedHint: 'Ré-import forcé d\'un fichier déjà importé',
     },
     autreSpecimenDetail: {
       breadcrumbLabel:  'Autres spécimens',
@@ -3673,6 +3696,29 @@ export const translations = {
       colHeure:         'Time (slot end)',
       colOrgane:        'Body part',
       colNotes:         'Remarks',
+      // — Rows to fix —
+      toFixTitle:         '{n} rejected row(s) to fix',
+      toFixHint:          'Download them as an Excel file: faulty cells in red, issue explained in a comment and in the PROBLEMES column. Import the valid rows first, then fix this file in Excel and import it too.',
+      toFixBtn:           'Download rows to fix',
+      toFixDownloadError: 'Could not download the rows to fix.',
+      toFixAfterImportHint: 'These rows were not imported. Download them, fix them in Excel (cells in red, issue explained in the PROBLEMES column), then import that file.',
+      // — File already imported —
+      alreadyImportedTitle:     'This file has already been imported',
+      alreadyImportedDetail:    'On {date} by {par}: {n} specimen(s), mission {mission}. Importing it again would create duplicates indistinguishable from the originals.',
+      alreadyImportedForceHint: 'If specimens have since been deleted and must be recreated, you can force the import: it will be recorded in the audit log.',
+      alreadyImportedNoRight:   'Only a supervisor or an administrator can force a new import. If you corrected the file, save it and upload it again: it will then be accepted.',
+      forceImportBtn:           'Import anyway',
+      // — Progress —
+      uploadingLabel:   'Uploading file…',
+      // — History —
+      historyTitle:     'Recent imports',
+      historyMine:      'yours',
+      historyAll:       'all users',
+      historyEmpty:     'No imports yet.',
+      historyNoName:    'Unnamed file',
+      historyMore:      'Show more',
+      historyForced:    'forced',
+      historyForcedHint: 'Forced re-import of a file already imported',
     },
     autreSpecimenDetail: {
       breadcrumbLabel:  'Other specimens',

@@ -30,7 +30,11 @@ const { lireReperesPieges } = require('../utils/feuilleGps');
 const {
   chargerClasseurUtilisateur, premiereFeuille, assertVolumeTraitable,
 } = require('../utils/excelGuards');
+const {
+  nouveauCollecteur, reduireAuxLignesACorriger, nomFichierACorriger,
+} = require('../utils/importLignesACorriger');
 const AppError = require('../utils/AppError');
+const { ROLE_LEVELS } = require('../config/rbac');
 
 // ── Bornes d'exécution ───────────────────────────────────────────
 // Toutes exposées ici plutôt que dispersées : ce sont les garde-fous qui font
@@ -60,6 +64,10 @@ const MAX_LOGS = 2000;
 // Réglables sans redéploiement de code (variables d'environnement).
 const TX_TIMEOUT_MS = Number(process.env.IMPORT_TX_TIMEOUT_MS) || 10 * 60 * 1000;
 const TX_MAXWAIT_MS  = Number(process.env.IMPORT_TX_MAXWAIT_MS) || 30 * 1000;
+
+// Taille maximale du fichier « lignes à corriger » joint au résultat d'import
+// (avant encodage base64, qui ajoute un tiers).
+const MAX_OCTETS_FICHIER_A_CORRIGER = 8 * 1024 * 1024;
 
 // Longueurs maximales imposées par le schéma Prisma. Elles étaient jusqu'ici
 // découvertes à l'insertion (erreur P2000 remontée en « ERREUR_BDD » opaque) ;
@@ -124,6 +132,23 @@ async function importAnterieur(empreinte) {
   // Le filtre se fait ici plutôt que dans le `where` pour ne pas dépendre du
   // support des comparaisons numériques sur chemin JSON côté Prisma/PostgreSQL.
   return entrees.find((e) => Number(e.newValues?.importes ?? 0) > 0) ?? null;
+}
+
+/** Résumé d'un import antérieur, tel que l'interface l'affiche. */
+function decrireImportAnterieur(precedent) {
+  const q = precedent.newValues ?? {};
+  return {
+    date:         precedent.createdAt,
+    par:          precedent.user ? `${precedent.user.prenom} ${precedent.user.nom}` : 'un utilisateur',
+    fichier:      q.fichier ?? null,
+    importes:     q.importes ?? null,
+    ordreMission: q.ordreMission ?? null,
+  };
+}
+
+/** Forcer le ré-import d'un fichier : superviseur et au-dessus. */
+function peutForcerReimport(user) {
+  return (ROLE_LEVELS[user?.role] ?? 0) >= ROLE_LEVELS.superviseur;
 }
 
 /**
@@ -807,22 +832,21 @@ const importMoustiques = async (req, res) => {
   // l'utilisateur pour les cas légitimes (spécimens supprimés entre-temps).
   const empreinte = empreinteFichier(req.file.buffer);
   const force     = req.query?.force === 'true';
+  // Forcer, c'est créer sciemment des doublons indiscernables : décision
+  // réservée à qui peut ensuite les assumer (et les supprimer). Jusqu'ici tout
+  // technicien pouvait passer `?force=true` à la main.
+  if (force && !peutForcerReimport(req.user)) {
+    throw AppError.forbidden('Seul un superviseur ou un administrateur peut forcer le ré-import d\'un fichier.');
+  }
   if (!force) {
     const precedent = await importAnterieur(empreinte);
     if (precedent) {
-      const q = precedent.newValues ?? {};
-      const auteur = precedent.user ? `${precedent.user.prenom} ${precedent.user.nom}` : 'un utilisateur';
+      const d = decrireImportAnterieur(precedent);
       return res.status(409).json({
-        error: `Ce fichier a déjà été importé le ${precedent.createdAt.toISOString().slice(0, 10)} par ${auteur}`
-             + ` (${q.importes ?? '?'} spécimen(s), mission ${q.ordreMission ?? '?'}).`
+        error: `Ce fichier a déjà été importé le ${d.date.toISOString().slice(0, 10)} par ${d.par}`
+             + ` (${d.importes ?? '?'} spécimen(s), mission ${d.ordreMission ?? '?'}).`
              + ' Réimporter créerait des doublons indiscernables.',
-        dejaImporte: {
-          date:         precedent.createdAt,
-          par:          auteur,
-          fichier:      q.fichier ?? null,
-          importes:     q.importes ?? null,
-          ordreMission: q.ordreMission ?? null,
-        },
+        dejaImporte: d,
       });
     }
   }
@@ -858,6 +882,10 @@ const importMoustiques = async (req, res) => {
   // au-delà de MAX_LOGS (cf. nouveauJournal).
   const journal = nouveauJournal();
   const logs    = journal;            // les helpers appellent logs.push(...)
+  // Lignes refusées PAR CET IMPORT, pour le fichier « à corriger » rendu avec
+  // le résultat. Le recalculer après coup par une nouvelle analyse ne marche
+  // pas : les lignes qui viennent d'entrer y seraient vues comme doublons.
+  const collecteur = nouveauCollecteur();
   const crees = { projets: [], missions: [], localites: [] };
   // Compte des spécimens réellement créés, par mission — base du journal
   // d'audit émis en fin d'import (une entrée par mission touchée).
@@ -965,6 +993,7 @@ const importMoustiques = async (req, res) => {
         const addLog = (niveau, code, raison) => {
           if (niveau === 'erreur') counts.skipped++;
           logs.push({ ligne: rn, idTerrain: idTerrainBrut || `ligne_${rn}`, niveau, code, raison });
+          collecteur.signaler(rn, niveau, code, raison);
         };
 
         // Tronqué au gabarit de la colonne (VarChar(50)) AVANT toute
@@ -1489,6 +1518,23 @@ const importMoustiques = async (req, res) => {
     .filter(l => l.niveau === 'erreur')
     .map(l => ({ ligne: l.ligne, idTerrain: l.idTerrain, raison: l.raison }));
 
+  // Fichier des lignes refusées, joint au résultat (base64). Produit ici, à
+  // partir du verdict de l'import lui-même, la feuille n'étant plus relue.
+  // Au-delà du plafond on s'abstient : une réponse JSON de dizaines de Mo
+  // gèlerait le navigateur — l'écran renvoie alors vers l'analyse.
+  let fichierACorriger = null;
+  if (collecteur.lignesEnErreur().length) {
+    reduireAuxLignesACorriger(ws, hMap, collecteur);
+    const buffer = Buffer.from(await wb.xlsx.writeBuffer());
+    if (buffer.length <= MAX_OCTETS_FICHIER_A_CORRIGER) {
+      fichierACorriger = {
+        nom:     nomFichierACorriger(req.file.originalname),
+        lignes:  collecteur.lignesEnErreur().length,
+        base64:  buffer.toString('base64'),
+      };
+    }
+  }
+
   return res.json({
     message: `Import terminé — ${counts.imported} spécimen(s) importé(s), ${counts.skipped} ignoré(s) sur ${counts.total}`,
     total:    counts.total,
@@ -1501,6 +1547,7 @@ const importMoustiques = async (req, res) => {
     logs: entrees,
     logsTronques: journal.omis,
     errors,
+    fichierACorriger,
   });
 };
 
@@ -1555,6 +1602,59 @@ const TEMPLATE_COLUMNS = [
   // — Divers —
   { header: 'REMARKS',              key: 'notes',   width: 30, requis: false, note: 'Observations libres' },
 ];
+
+// Listes de choix du modèle Excel (listes déroulantes).
+//
+// Seules les valeurs CANONIQUES sont proposées ; l'import accepte aussi des
+// variantes (NP, P, Gorgé, CDC-LT…), d'où une alerte et non un blocage quand
+// une valeur hors liste est saisie. Chaque valeur doit se résoudre par la table
+// de l'import — vérifié par tests/unit/importTemplate.test.js, sans quoi la
+// liste conduirait elle-même l'utilisateur vers une erreur.
+// COLLECTION_METHOD est ajoutée à l'exécution, depuis le référentiel.
+const LISTES_TEMPLATE = {
+  OUTDOORS_INDOORS:      ['OUTDOORS', 'INDOORS'],
+  SEX:                   ['FEMALE', 'MALE', 'UNKNOWN'],
+  LIFESTAGE:             ['ADULT', 'LARVA', 'NYMPH', 'EGG'],
+  BLOOD_MEAL:            ['N', 'G', 'Gr', 'SGr', 'NC'],
+  PARITY:                ['Nullipare', 'Pare'],
+  ORGANISM_PART:         ['WHOLE_ORGANISM', 'HEAD', 'THORAX', 'ABDOMEN'],
+  PRESERVATIVE_SOLUTION: ['95%_ETHANOL', '70%_ETHANOL', 'RNALATER', 'DRY', 'SILICA', 'LN2'],
+};
+
+// Lignes couvertes par les listes : largement au-delà d'un fichier de terrain
+// (quelques centaines de lignes), sans alourdir le modèle.
+const LIGNES_AVEC_LISTES = 5000;
+
+/**
+ * Pose les listes déroulantes sur la feuille de données. Les valeurs vivent
+ * dans une feuille masquée « Listes » : une liste écrite en dur dans la
+ * validation est plafonnée à 255 caractères par Excel, ce que dépasse celle
+ * des méthodes. Cette feuille n'a pas de colonne d'identifiant de piège,
+ * l'import ne la prend donc pas pour une feuille GPS (cf. feuilleGps.js).
+ */
+function ajouterListesDeChoix(workbook, ws, cols, listes) {
+  const feuille = workbook.addWorksheet('Listes', { state: 'hidden' });
+  let n = 0;
+  cols.forEach((col, i) => {
+    const valeurs = listes[col.header];
+    if (!valeurs?.length) return;
+    n += 1;
+    const lettreListe = feuille.getColumn(n).letter;
+    feuille.getCell(1, n).value = col.header;
+    valeurs.forEach((v, k) => { feuille.getCell(k + 2, n).value = v; });
+
+    const lettre = ws.getColumn(i + 1).letter;
+    ws.dataValidations.add(`${lettre}2:${lettre}${LIGNES_AVEC_LISTES}`, {
+      type:             'list',
+      allowBlank:       true,
+      formulae:         [`Listes!$${lettreListe}$2:$${lettreListe}$${valeurs.length + 1}`],
+      showErrorMessage: true,
+      errorStyle:       'warning',
+      errorTitle:       'Valeur hors liste',
+      error:            `Valeur non prévue pour ${col.header} : l'import risque de refuser la ligne. Choisissez une valeur de la liste.`,
+    });
+  });
+}
 
 // GET /api/v1/import/template/moustiques
 // Génère un fichier Excel prêt à remplir avec les colonnes attendues + exemples + notes.
@@ -1670,6 +1770,11 @@ const getTemplateMoustiques = async (req, res) => {
 
   ws.views = [{ state: 'frozen', ySplit: 1 }];
 
+  ajouterListesDeChoix(workbook, ws, COLS, {
+    ...LISTES_TEMPLATE,
+    COLLECTION_METHOD: methodesDispo.length ? methodesDispo : ['CDC', 'BG', 'HLC', 'DRAGGING'],
+  });
+
   res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
   res.setHeader('Content-Disposition', 'attachment; filename="template_import_moustiques.xlsx"');
   await workbook.xlsx.write(res);
@@ -1685,30 +1790,37 @@ const getTemplateMoustiques = async (req, res) => {
 // sans le moindre cache — c'était le point chaud du module, plus lent que
 // l'import lui-même sur un gros fichier. Tout est désormais préchargé ou mis en
 // cache, sur le modèle de ce que faisait déjà importMoustiques.
-const validateMoustiques = async (req, res) => {
-  if (!req.file) return res.status(400).json({ error: 'Aucun fichier fourni' });
-
+//
+// Le cœur de l'analyse est partagé avec le fichier des lignes à corriger
+// (exporterLignesACorriger) : les deux routes rendent ainsi le même verdict.
+// Renvoie { refus } si l'en-tête est inexploitable, sinon
+// { rapport, collecteur, wb, ws, hMap }.
+async function analyserFichier(req) {
   const wb = await chargerClasseurUtilisateur(req.file.buffer);
   const ws = premiereFeuille(wb);
   assertVolumeTraitable(ws);
 
   const hMap = buildHeaderMap(ws.getRow(1));
   const headerErreur = checkRequiredHeaders(hMap);
-  if (headerErreur) return res.status(400).json({ error: headerErreur, colonnes: buildHeaderReport(ws.getRow(1)) });
+  if (headerErreur) return { refus: { error: headerErreur, colonnes: buildHeaderReport(ws.getRow(1)) } };
   const colonnes = buildHeaderReport(ws.getRow(1));
 
   const journal = nouveauJournal();
   const logs    = journal;
+  // Lignes à problème, pour le fichier des lignes à corriger (cf.
+  // utils/importLignesACorriger.js — pourquoi il n'est pas dérivé du journal).
+  const collecteur = nouveauCollecteur();
   // Signalé dès l'aperçu : découvrir le blocage seulement après avoir cliqué
   // « Importer » ferait perdre le temps d'analyse du fichier entier.
   const precedent = await importAnterieur(empreinteFichier(req.file.buffer));
-  if (precedent) {
-    const q = precedent.newValues ?? {};
-    const auteur = precedent.user ? `${precedent.user.prenom} ${precedent.user.nom}` : 'un utilisateur';
+  // Exposé tel quel dans le rapport : l'écran l'annonce AVANT le clic sur
+  // « Importer », avec la date, l'auteur et le recours éventuel.
+  const dejaImporte = precedent ? decrireImportAnterieur(precedent) : null;
+  if (dejaImporte) {
     logs.push({
       ligne: 0, idTerrain: null, niveau: 'erreur', code: 'FICHIER_DEJA_IMPORTE',
-      raison: `Ce fichier a déjà été importé le ${precedent.createdAt.toISOString().slice(0, 10)} par ${auteur}`
-            + ` (${q.importes ?? '?'} spécimen(s)) — l'import sera refusé.`,
+      raison: `Ce fichier a déjà été importé le ${dejaImporte.date.toISOString().slice(0, 10)} par ${dejaImporte.par}`
+            + ` (${dejaImporte.importes ?? '?'} spécimen(s)) — l'import sera refusé.`,
     });
   }
   const taxoCache     = new Map();
@@ -1796,6 +1908,7 @@ const validateMoustiques = async (req, res) => {
 
     const addLog = (niveau, code, raison) => {
       logs.push({ ligne: rn, idTerrain: idTerrain || `ligne_${rn}`, niveau, code, raison });
+      collecteur.signaler(rn, niveau, code, raison);
       if (niveau === 'erreur') { counts.erreurs++; rowOk = false; }
       else if (niveau === 'avertissement') counts.avertissements++;
     };
@@ -2068,6 +2181,13 @@ const validateMoustiques = async (req, res) => {
   // Un avertissement par tube fautif, pas par ligne : c'est le tube qu'il faut
   // ré-étiqueter. Les lignes concernées sont de toute façon déjà rejetées par
   // l'unicité de l'identifiant terrain — ce message dit POURQUOI.
+  // Ces messages sont GROUPÉS dans le journal (un par tube, un pour toutes les
+  // dates vides, un par identifiant répété) ; le fichier des lignes à
+  // corriger, lui, a besoin de chacune des lignes concernées.
+  const signalerLignes = (lignes, niveau, code, raison) => {
+    for (const n of lignes) collecteur.signaler(n, niveau, code, raison);
+  };
+
   for (const t of tubesHorsProtocole(registreTubes)) {
     counts.avertissements++;
     logs.push({
@@ -2075,6 +2195,7 @@ const validateMoustiques = async (req, res) => {
       code: 'TUBE_HORS_PROTOCOLE',
       raison: `${t.raison} Lignes : ${compacterLignes(t.lignes)}.`,
     });
+    signalerLignes(t.lignes, 'avertissement', 'TUBE_HORS_PROTOCOLE', t.raison);
   }
 
   if (lignesSansDate.length) {
@@ -2083,6 +2204,8 @@ const validateMoustiques = async (req, res) => {
       ligne: lignesSansDate[0], idTerrain: null, niveau: 'avertissement', code: 'DATE_MANQUANTE',
       raison: `DATE_OF_COLLECTION vide sur ${lignesSansDate.length} ligne(s) (${compacterLignes(lignesSansDate)}) — spécimens sans date, pièges sans durée d'exposition`,
     });
+    signalerLignes(lignesSansDate, 'avertissement', 'DATE_MANQUANTE',
+      'DATE_OF_COLLECTION vide — spécimen sans date, piège sans durée d\'exposition');
   }
 
   // ── Doublons intra-fichier, groupés par valeur ──
@@ -2101,6 +2224,10 @@ const validateMoustiques = async (req, res) => {
       code: 'DOUBLON',
       raison: `"${idTerrain}" apparaît sur ${lignes.length + 1} lignes (${compacterLignes([premiereLigne.get(cle), ...lignes])}) — l'identifiant doit être unique dans sa localité`,
     });
+    // Seules les répétitions sont refusées (la 1re occurrence passe) : ce sont
+    // elles qu'il faut renuméroter.
+    signalerLignes(lignes, 'erreur', 'DOUBLON',
+      `"${idTerrain}" déjà utilisé ligne ${premiereLigne.get(cle) ?? '?'} du fichier, dans la même localité`);
   }
 
   // `resume` est tenu à la volée par le journal (exact même si le détail des
@@ -2112,7 +2239,7 @@ const validateMoustiques = async (req, res) => {
     resume.DOUBLON = (resume.DOUBLON ?? 0) - repetitions.size + lignesDoublonnees;
   }
 
-  return res.json({
+  const rapport = {
     total:          counts.total,
     valid:          counts.valid,
     erreurs:        counts.erreurs,
@@ -2121,12 +2248,50 @@ const validateMoustiques = async (req, res) => {
     colonnes,
     logs: journal.finaliser(),
     logsTronques: journal.omis,
-  });
+    // Lignes refusées : ce que contiendra le fichier « à corriger ».
+    lignesACorriger: collecteur.lignesEnErreur().length,
+    dejaImporte,
+    peutForcer: peutForcerReimport(req.user),
+  };
+  return { rapport, collecteur, wb, ws, hMap };
+}
+
+const validateMoustiques = async (req, res) => {
+  if (!req.file) return res.status(400).json({ error: 'Aucun fichier fourni' });
+  const { refus, rapport } = await analyserFichier(req);
+  if (refus) return res.status(400).json(refus);
+  return res.json(rapport);
+};
+
+// ── Fichier des lignes à corriger ────────────────────────────────
+// POST /api/v1/import/moustiques/lignes-a-corriger
+// Refait l'analyse du fichier déposé et renvoie un classeur réduit aux seules
+// lignes refusées, cellules fautives surlignées et commentées, prêt à être
+// corrigé dans Excel puis réimporté. Aucune écriture en base.
+const exporterLignesACorriger = async (req, res) => {
+  if (!req.file) return res.status(400).json({ error: 'Aucun fichier fourni' });
+  const { refus, collecteur, wb, ws, hMap } = await analyserFichier(req);
+  if (refus) return res.status(400).json(refus);
+  if (!collecteur.lignesEnErreur().length) {
+    return res.status(404).json({ error: 'Aucune ligne refusée dans ce fichier : rien à corriger.' });
+  }
+
+  reduireAuxLignesACorriger(ws, hMap, collecteur);
+
+  const nom = nomFichierACorriger(req.file.originalname);
+  res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+  // filename* : le nom d'origine porte souvent des accents (« Récolte_Ankazobe »)
+  // que l'en-tête `filename=` simple ne transporte pas.
+  res.setHeader('Content-Disposition',
+    `attachment; filename="${nom.replace(/[^\x20-\x7e]|"/g, '_')}"; filename*=UTF-8''${encodeURIComponent(nom)}`);
+  await wb.xlsx.write(res);
+  res.end();
 };
 
 module.exports = {
-  importMoustiques, validateMoustiques, getTemplateMoustiques,
+  importMoustiques, validateMoustiques, getTemplateMoustiques, exporterLignesACorriger,
   TEMPLATE_COLUMNS, // exporté pour le test de cohérence avec FIELD_COLUMNS
+  LISTES_TEMPLATE,  // idem : chaque valeur proposée doit être acceptée par l'import
   // Helpers purs exposés pour les tests unitaires : ils portent des règles de
   // conversion et de bornage que rien d'autre ne couvre (une date Excel mal
   // interprétée corrompt les données en silence, cf. toDate).

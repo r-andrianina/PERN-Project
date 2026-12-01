@@ -4,8 +4,9 @@ const router       = express.Router();
 const multer       = require('multer');
 const path         = require('path');
 const ctrl         = require('../controllers/import.controller');
+const historique   = require('../controllers/importHistorique.controller');
 const { verifyToken, requireMinRole, checkSpecimenAccess } = require('../middlewares/auth.middleware');
-const { importLimiter } = require('../middlewares/rateLimiter');
+const { importLimiter, analyseLimiter } = require('../middlewares/rateLimiter');
 const asyncHandler = require('../middlewares/asyncHandler');
 const AppError     = require('../utils/AppError');
 const { MAX_FICHIER_OCTETS } = require('../utils/excelGuards');
@@ -59,6 +60,10 @@ router.get('/template/moustiques', asyncHandler(ctrl.getTemplateMoustiques));
 
 router.use(requireMinRole('technicien'));
 
+// GET /api/v1/import/historique — derniers imports (les siens ; tous pour
+// superviseur/admin). Lecture seule de l'audit, cf. importHistorique.controller.
+router.get('/historique', asyncHandler(historique.listerImports));
+
 // Accès par TYPE de spécimen — même garde que /api/v1/moustiques/*, sans quoi
 // cette route offrait un second chemin d'import échappant à `specimensAutorises`
 // (un technicien sans droit "moustique" pouvait en créer ici). Le cloisonnement
@@ -68,7 +73,12 @@ router.use('/moustiques', checkSpecimenAccess('moustique'));
 
 // POST /api/v1/import/moustiques/validate — validation à sec (aucune écriture)
 router.post('/moustiques/validate',
-  importLimiter, annonceLimite, upload.single('file'), asyncHandler(ctrl.validateMoustiques));
+  analyseLimiter, annonceLimite, upload.single('file'), asyncHandler(ctrl.validateMoustiques));
+
+// POST /api/v1/import/moustiques/lignes-a-corriger — renvoie un .xlsx réduit
+// aux lignes refusées, à corriger dans Excel puis réimporter (aucune écriture).
+router.post('/moustiques/lignes-a-corriger',
+  analyseLimiter, annonceLimite, upload.single('file'), asyncHandler(ctrl.exporterLignesACorriger));
 
 // POST /api/v1/import/moustiques
 router.post('/moustiques',

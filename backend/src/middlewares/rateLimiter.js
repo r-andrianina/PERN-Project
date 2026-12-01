@@ -78,4 +78,18 @@ const importLimiter = rateLimit({
   message: { error: "Trop d'imports lancés — patientez quelques minutes avant de réessayer." },
 });
 
-module.exports = { loginLimiter, publicLimiter, searchLimiter, exportLimiter, importLimiter };
+// /import/*/validate et /import/*/corrige : lecture seule, mais même coût de
+// chargement du classeur. Quota séparé et plus large que celui de l'import :
+// la correction en ligne fait relancer l'analyse après chaque série de
+// corrections, et ces relances ne doivent pas épuiser le quota d'IMPORT de
+// l'utilisateur au moment où son fichier est enfin propre.
+const analyseLimiter = rateLimit({
+  windowMs:        10 * 60 * 1000, // 10 minutes
+  max:             60,
+  standardHeaders: 'draft-7',
+  legacyHeaders:   false,
+  keyGenerator:    (req) => (req.user?.id ? String(req.user.id) : ipKeyGenerator(req.ip)),
+  message: { error: "Trop d'analyses lancées — patientez quelques minutes avant de réessayer." },
+});
+
+module.exports = { loginLimiter, publicLimiter, searchLimiter, exportLimiter, importLimiter, analyseLimiter };
