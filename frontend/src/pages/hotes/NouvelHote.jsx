@@ -1,8 +1,10 @@
+import { useState } from 'react';
 import { useNavigate, Link, useSearchParams } from 'react-router-dom';
 import { ChevronLeft, PawPrint, Stethoscope, FileText, Info } from 'lucide-react';
 import api from '../../api/axios';
 import FormField from '../../components/FormField';
 import IdTerrainField from '../../components/IdTerrainField';
+import MethodeCascade from '../../components/MethodeCascade';
 import { Card } from '../../components/ui';
 import { useFormSubmit, useApiQueries } from '../../hooks';
 import { useT } from '../../lib/i18n';
@@ -13,11 +15,10 @@ export default function NouvelHote() {
   const [searchParams] = useSearchParams();
 
   const { results, loading: loadingRefs } = useApiQueries([
-    { url: '/methodes', key: 'methodes', select: (r) => r.methodes ?? [] },
     { url: '/dictionnaire/taxonomie-hotes', params: { niveau: 'espece', actif: 'true' }, key: 'taxonomies', select: (r) => r.items ?? [] },
   ]);
-  const methodes   = results.methodes   ?? [];
   const taxonomies = results.taxonomies ?? [];
+  const [selectedMethode, setSelectedMethode] = useState(null);
 
   const { form, handleChange, setField, errors, isLoading, handleSubmit } = useFormSubmit({
     initial: {
@@ -49,7 +50,6 @@ export default function NouvelHote() {
     onSuccess: () => navigate('/hotes'),
   });
 
-  const methodeOptions   = methodes.map((m) => ({ value: m.id, label: `${m.typeMethode?.nom || t('nouvelHote.methodeFallback')} — ${m.localite?.nom || ''}` }));
   const taxonomieOptions = taxonomies.map((tax) => ({ value: tax.id, label: `${tax.parent ? tax.parent.nom + ' ' : ''}${tax.nom}${tax.nomCommun ? ' (' + tax.nomCommun + ')' : ''}` }));
   const sexeOptions  = [{ value: 'M', label: t('sexe.M') }, { value: 'F', label: t('sexe.F') }, { value: 'inconnu', label: t('sexe.inconnu') }];
   const etatOptions  = [
@@ -60,7 +60,6 @@ export default function NouvelHote() {
   ];
 
   const selectedTaxo    = taxonomies.find((tax) => tax.id === parseInt(form.taxonomieHoteId));
-  const selectedMethode = methodes.find((m) => m.id === parseInt(form.methodeId));
 
   return (
     <div className="space-y-5">
@@ -80,9 +79,12 @@ export default function NouvelHote() {
             <div className="card p-6">
               <h2 className="section-title"><PawPrint size={17} className="text-warning" /> {t('nouvelHote.identification')}</h2>
               <div className="space-y-4">
-                <FormField label={t('nouvelHote.methodeLabel')} name="methodeId" type="select"
-                  value={form.methodeId} onChange={handleChange}
-                  options={methodeOptions} required error={errors.methodeId} disabled={loadingRefs} />
+                <MethodeCascade
+                  methodeId={form.methodeId}
+                  onChange={(id) => setField('methodeId', id)}
+                  onMethodeObjectChange={setSelectedMethode}
+                  error={errors.methodeId}
+                />
                 <IdTerrainField
                   methodeId={form.methodeId}
                   value={form.idTerrain}

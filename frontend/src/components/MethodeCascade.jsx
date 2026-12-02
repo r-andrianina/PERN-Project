@@ -2,7 +2,7 @@
 // Usage :
 //   <MethodeCascade methodeId={form.methodeId} onChange={(id) => setForm({...form, methodeId: id})} error={errors.methodeId} />
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ChevronRight } from 'lucide-react';
 import api from '../api/axios';
 import { Select } from './ui';
@@ -32,6 +32,39 @@ export default function MethodeCascade({ methodeId, onChange, onMissionChange, o
       .catch(() => toast.error(t('methodeCascade.loadMissionsError')));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Méthode imposée à l'ouverture (?methodeId=… depuis une fiche hôte ou une
+  // méthode) : on remonte sa localité et sa mission pour que les trois listes
+  // l'affichent. Sans ça, l'id était bien dans le formulaire mais les listes
+  // restaient vides — rien n'indiquait à quoi la saisie serait rattachée.
+  const prerempli = useRef(false);
+  useEffect(() => {
+    if (prerempli.current || !methodeId || missionId) return;
+    prerempli.current = true;
+    (async () => {
+      try {
+        const { data } = await api.get(`/methodes/${methodeId}`);
+        const loc = data.methode?.localite;
+        if (!loc?.mission?.id) return;
+        const [rLoc, rMet] = await Promise.all([
+          api.get('/localites', { params: { missionId: loc.mission.id } }),
+          api.get('/methodes',  { params: { localiteId: loc.id } }),
+        ]);
+        const liste = rMet.data.methodes || [];
+        setMissionId(String(loc.mission.id));
+        setLocalites(rLoc.data.localites || []);
+        setLocaliteId(String(loc.id));
+        setMethodes(liste);
+        if (onMethodeObjectChange) {
+          onMethodeObjectChange(liste.find((m) => String(m.id) === String(methodeId)) || null);
+        }
+      } catch {
+        // Méthode inaccessible ou supprimée : on repart d'une cascade vide.
+        onChange('');
+      }
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [methodeId]);
 
   // Quand la mission change → charger ses localités, réinitialiser la suite
   const handleMissionChange = async (id) => {

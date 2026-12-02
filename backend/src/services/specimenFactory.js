@@ -56,12 +56,14 @@ function createSpecimenService(config) {
 
   const db = () => prisma[model];
 
-  const buildWhere = ({ methodeId, missionId, taxonomieId, typeSpecimenId, sexe, search }) => {
+  const buildWhere = ({ methodeId, missionId, taxonomieId, typeSpecimenId, hoteId, sexe, search }) => {
     const where = {};
     if (methodeId)                         where.methodeId      = parseInt(methodeId);
     if (taxonomieId)                       where.taxonomieId    = parseInt(taxonomieId);
     if (hasTypeSpecimen && typeSpecimenId) where.typeSpecimenId = parseInt(typeSpecimenId);
     if (sexe)                              where.sexe           = sexe;
+    // Fiche d'un hôte : ses tiques / puces (2026-12-02).
+    if (hasHoteId && hoteId)               where.hoteId         = parseInt(hoteId);
     if (missionId)                         where.methode        = { localite: { missionId: parseInt(missionId) } };
     if (search) where.OR = searchClauses(search);
     return where;
@@ -126,6 +128,19 @@ function createSpecimenService(config) {
     return fields;
   };
 
+  // Un hôte n'est rattachable qu'à un spécimen de SA méthode (2026-12-02).
+  // Rien ne le vérifiait : une tique de Menabe pouvait être posée sur un zébu
+  // de Vatovavy, voire d'un projet inaccessible à l'utilisateur. La même méthode
+  // implique le même projet, le cloisonnement suit donc.
+  const assertHoteDeLaMethode = async (hoteId, methodeId) => {
+    if (!hasHoteId || !hoteId) return;
+    const hote = await prisma.hote.findUnique({ where: { id: parseInt(hoteId) }, select: { methodeId: true } });
+    if (!hote) throw AppError.notFound('Hôte introuvable');
+    if (hote.methodeId !== parseInt(methodeId)) {
+      throw AppError.badRequest('Cet hôte a été capturé lors d\'une autre collecte : choisissez un hôte de la même méthode.');
+    }
+  };
+
   const create = async (body, user) => {
     const { methodeId, taxonomieId, typeSpecimenId, idTerrain, nombre, containerId, position, dateCollecte, notes, insertMode } = body;
 
@@ -145,6 +160,7 @@ function createSpecimenService(config) {
     // que leur methode, dont 10 avec un an d'ecart qu'aucun controle n'a vus.
     // Repli sur la valeur transmise uniquement si la methode n'a pas de releve.
     const dateNuit = methode.dateReleve ?? (dateCollecte ? new Date(dateCollecte) : null);
+    await assertHoteDeLaMethode(body.hoteId, methodeId);
 
     if (taxonomieId) {
       const taxo = await prisma.taxonomieSpecimen.findUnique({ where: { id: parseInt(taxonomieId) } });
@@ -277,6 +293,7 @@ function createSpecimenService(config) {
       select: { dateReleve: true, localite: { select: { mission: { select: { projetId: true } } } } },
     });
     await assertMethodeAccessible(methode.localite.mission.projetId, user);
+    if (body.hoteId !== undefined) await assertHoteDeLaMethode(body.hoteId, before.methodeId);
 
     if (dateCollecte !== undefined && methode.dateReleve) {
       const demandee = dateCollecte ? new Date(dateCollecte) : null;

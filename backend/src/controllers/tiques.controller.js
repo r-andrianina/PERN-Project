@@ -11,6 +11,16 @@ const { resolveSpecimenTaxonomyIdCached, libelleTaxonomie } = require('../utils/
 const { generateMany } = require('../utils/idTerrain');
 const { refsReason } = require('../utils/specimenRefs');
 const { BLOOD_MEAL, normalizeKey } = require('../utils/importMappings');
+const { GORGEMENT_TIQUE } = require('../schemas/specimens.schema');
+
+// Gorgement d'une tique : la table commune aux moustiques, plus « partiellement
+// gorgée ». Gravide / semi-gravide, sans objet ici, retombent sur « non renseigné ».
+const GORGE_PARTIEL = { PG: 'PG', PARTIEL: 'PG', PARTIELLEMENT_GORGE: 'PG', PARTIELLEMENT_GORGEE: 'PG', 'PARTIELLEMENT_GORGÉ': 'PG', 'PARTIELLEMENT_GORGÉE': 'PG', PARTIALLY_ENGORGED: 'PG' };
+const gorgeTique = (brut) => {
+  const k = normalizeKey(brut);
+  const v = GORGE_PARTIEL[k] ?? BLOOD_MEAL[k];
+  return GORGEMENT_TIQUE.includes(v) ? v : 'NC';
+};
 const { getAccessibleProjetIds, canBypass, projetScopeWhere, assertProjetAccessible } = require('../utils/access');
 const { chargerClasseurUtilisateur, premiereFeuille, assertVolumeTraitable } = require('../utils/excelGuards');
 const { createSpecimenService }    = require('../services/specimenFactory');
@@ -116,7 +126,7 @@ const importExcel = async (req, res) => {
     const sexe          = row.getCell(4).value?.toString().trim() || 'inconnu';
     const stade         = row.getCell(5).value?.toString().trim() || null;
     const rawGorge      = row.getCell(6).value?.toString().trim() || '';
-    const gorge         = BLOOD_MEAL[normalizeKey(rawGorge)] ?? 'NC';
+    const gorge         = rawGorge ? gorgeTique(rawGorge) : 'NC';
     const partieCorpsHote = row.getCell(7).value?.toString().trim() || null;
     const dateRaw       = row.getCell(8).value;
     const notes         = row.getCell(9).value?.toString().trim() || null;

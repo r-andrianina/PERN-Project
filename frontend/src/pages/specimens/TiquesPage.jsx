@@ -3,7 +3,7 @@ import { useCallback } from 'react';
 import { Badge } from '../../components/ui';
 import SpecimenListPage from '../../components/SpecimenListPage';
 import { colonnesSpecimen } from '../../components/colonnesSpecimen';
-import { formatGorgement } from '../../utils/gorgement';
+import { formatGorgementTique } from '../../utils/gorgement';
 
 export default function TiquesPage() {
   // Le gorgement est propre aux tiques : il s'intercale après le stade, à la
@@ -18,8 +18,8 @@ export default function TiquesPage() {
         skeletonWidth: '55%',
         hidden: 'hidden sm:table-cell',
         render: (r) => (
-          <Badge tone={['G', 'Gr'].includes(r.gorge) ? 'danger' : 'default'}>
-            {formatGorgement(r.gorge)}
+          <Badge tone={['G', 'PG', 'Gr'].includes(r.gorge) ? 'danger' : 'default'}>
+            {formatGorgementTique(r.gorge)}
           </Badge>
         ),
       },

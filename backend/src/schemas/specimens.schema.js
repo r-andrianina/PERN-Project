@@ -2,7 +2,14 @@ const { z } = require('zod');
 
 const sexeEnum   = z.enum(['M', 'F', 'inconnu']).default('inconnu');
 // Statut sanguin SOP : N (Non gorgé) / G (Gorgé) / Gr (Gravide) / SGr (Semi-gravide) / NC (Not collected)
-const STATUT_SANGUIN = ['N', 'G', 'Gr', 'SGr', 'NC'];
+// Moustiques : gravide / semi-gravide ont un sens (développement des œufs).
+const STATUT_SANGUIN_MOUSTIQUE = ['N', 'G', 'Gr', 'SGr', 'NC'];
+// Tiques (2026-12-02) : à jeun, partiellement gorgée, gorgée. Gravide n'a pas
+// cours ; « partiellement » compte, car un mâle ou une femelle en cours de
+// repas n'est ni à jeun ni gonflé.
+const GORGEMENT_TIQUE = ['N', 'PG', 'G', 'NC'];
+// Union, pour la recherche et les valeurs déjà en base.
+const STATUT_SANGUIN = [...new Set([...STATUT_SANGUIN_MOUSTIQUE, ...GORGEMENT_TIQUE])];
 // Tranche horaire de capture (protocoles horodatés type HLC) — miroir de
 // l'enum Prisma TrancheHoraire, une nuit 18h→6h tranchée heure par heure.
 const TRANCHE_HORAIRE = [
@@ -35,7 +42,7 @@ const createMoustique = z.object({
   // valeurs seulement, "Multi(pare)" était faux — une femelle ayant pondu une
   // seule fois est paucipare, pas multipare.
   parite:         z.enum(['Nullipare', 'Pare']).optional().nullable(),
-  repasSang:      z.enum(STATUT_SANGUIN).default('N'),
+  repasSang:      z.enum(STATUT_SANGUIN_MOUSTIQUE).default('N'),
   organePreleve:  z.string().max(100).optional().nullable(),
   trancheHoraire: z.enum(TRANCHE_HORAIRE).optional().nullable(),
   solutionId:     optIntId,
@@ -49,7 +56,7 @@ const createMoustique = z.object({
 const updateMoustique = createMoustique
   .omit({ methodeId: true, insertMode: true })
   .partial()
-  .extend({ sexe: sexeEnumOpt, nombre: nombreOpt, repasSang: z.enum(STATUT_SANGUIN).optional() })
+  .extend({ sexe: sexeEnumOpt, nombre: nombreOpt, repasSang: z.enum(STATUT_SANGUIN_MOUSTIQUE).optional() })
   .refine((d) => Object.keys(d).length > 0, { message: 'Aucune modification fournie' });
 
 // ── Tique ─────────────────────────────────────────────────────
@@ -61,7 +68,7 @@ const createTique = z.object({
   nombre:          z.coerce.number().int().positive().default(1),
   sexe:            sexeEnum,
   stade:           stadeStr,
-  gorge:           z.enum(STATUT_SANGUIN).default('N'),
+  gorge:           z.enum(GORGEMENT_TIQUE).default('NC'),
   partieCorpsHote: z.string().max(100).optional().nullable(),
   solutionId:      optIntId,
   containerId:     optIntId,
@@ -102,5 +109,5 @@ const updatePuce = createPuce
 
 module.exports = {
   createMoustique, updateMoustique, createTique, updateTique, createPuce, updatePuce,
-  STATUT_SANGUIN, TRANCHE_HORAIRE,
+  STATUT_SANGUIN, STATUT_SANGUIN_MOUSTIQUE, GORGEMENT_TIQUE, TRANCHE_HORAIRE,
 };

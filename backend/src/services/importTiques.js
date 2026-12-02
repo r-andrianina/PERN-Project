@@ -164,7 +164,8 @@ const SEXES = {
   U: 'inconnu', UNKNOWN: 'inconnu', INCONNU: 'inconnu', I: 'inconnu',
 };
 const GORGEMENTS = {
-  G: 'G', ENGORGED: 'G', ENGORGE: 'G', GORGE: 'G', FED: 'G', YES: 'G', OUI: 'G', Y: 'G', PARTIALLY_ENGORGED: 'G',
+  G: 'G', ENGORGED: 'G', ENGORGE: 'G', GORGE: 'G', FED: 'G', YES: 'G', OUI: 'G', Y: 'G',
+  PG: 'PG', PARTIALLY_ENGORGED: 'PG', PARTIALLY_FED: 'PG', SEMI_ENGORGED: 'PG', PARTIELLEMENT_GORGE: 'PG', PARTIELLEMENT_GORGEE: 'PG',
   N: 'N', NON_ENGORGED: 'N', NOT_ENGORGED: 'N', UNENGORGED: 'N', UNFED: 'N', NON_GORGE: 'N', NO: 'N', NON: 'N',
 };
 const STATUTS = {
@@ -447,7 +448,7 @@ async function analyser(req) {
     l.gorge = gorgeBrut ? (GORGEMENTS[cleValeur(gorgeBrut)] ?? null) : 'NC';
     if (!l.gorge) { signaler(rn, 'avertissement', 'GORGEMENT_INCONNU', `Gorgement « ${gorgeBrut} » non reconnu (Engorged / Non-engorged attendus) — enregistré « non collecté »`, id); l.gorge = 'NC'; }
     if (l.gorge === 'G' && l.sexe === 'M' && l.stade === 'A') {
-      signaler(rn, 'avertissement', 'MALE_GORGE', 'Mâle adulte noté gorgé : à vérifier (la saisie manuelle ne le permet pas)', id);
+      signaler(rn, 'avertissement', 'MALE_GORGE', 'Mâle adulte noté gorgé : à vérifier (un mâle prend au plus un petit repas, il ne gonfle pas comme une femelle)', id);
     }
 
     // Statut en collection (corps entier / ARN…) : conservé dans les notes

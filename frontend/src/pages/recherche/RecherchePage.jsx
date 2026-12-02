@@ -13,7 +13,7 @@ import api from '../../api/axios';
 import { useFiltreTemporise } from '../../hooks/useFiltreTemporise';
 import { Card, Badge, Button, EmptyState, PageHeader, Select, DataTable, DatePicker } from '../../components/ui';
 import { STADE_OPTIONS_MOUSTIQUE, formatStade } from '../../utils/stade';
-import { GORGEMENT_OPTIONS } from '../../utils/gorgement';
+import { GORGEMENT_OPTIONS, GORGEMENT_OPTIONS_TIQUE } from '../../utils/gorgement';
 import { taxoLabel } from '../../utils/taxoLabel';
 import { useT, interpolate } from '../../lib/i18n';
 
@@ -600,7 +600,7 @@ export default function RecherchePage() {
                 onChange={(val) => setFilter('gorge', val)}
                 options={[
                   { value: '', label: t('recherchePage.allBloodStatus') },
-                  ...GORGEMENT_OPTIONS,
+                  ...GORGEMENT_OPTIONS_TIQUE,
                 ]}
               />
             )}

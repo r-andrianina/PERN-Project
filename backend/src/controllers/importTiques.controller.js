@@ -88,7 +88,7 @@ const TEMPLATE_COLUMNS = [
   { header: 'Tick species',             width: 26, requis: true,  note: 'Genre et espèce (ex. Amblyomma variegatum).' },
   { header: 'Tick stage',               width: 11, requis: false, note: 'Adult, Nymph ou Larvae.' },
   { header: 'Tick sex',                 width: 9,  requis: false, note: 'M, F, ou NA pour les nymphes et larves.' },
-  { header: 'Blood feeding',            width: 14, requis: false, note: 'Engorged ou Non-engorged.' },
+  { header: 'Blood feeding',            width: 14, requis: false, note: 'Non-engorged (à jeun), Partially engorged ou Engorged. Vide : non renseigné.' },
   { header: 'Status in the collection', width: 18, requis: false, note: 'Whole body ou RNA.' },
   { header: 'Comment',                  width: 30, requis: false, note: '' },
 ];
@@ -96,7 +96,7 @@ const TEMPLATE_COLUMNS = [
 const LISTES_TEMPLATE = {
   'Tick stage':               ['Adult', 'Nymph', 'Larvae'],
   'Tick sex':                 ['M', 'F', 'NA'],
-  'Blood feeding':            ['Engorged', 'Non-engorged'],
+  'Blood feeding':            ['Non-engorged', 'Partially engorged', 'Engorged'],
   'Status in the collection': ['Whole body', 'RNA'],
 };
 

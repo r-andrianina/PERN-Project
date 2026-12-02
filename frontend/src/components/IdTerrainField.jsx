@@ -11,6 +11,8 @@ import { useT } from '../lib/i18n';
 
 export default function IdTerrainField({
   methodeId, value, onChange, error,
+  // Changer cette valeur redemande le prochain identifiant (saisie en série).
+  actualisation = 0,
   buildPreviewUrl = (id) => `/methodes/${id}/preview-id-terrain`,
   label,
   formatHint = <>{'<CODE>'}_{'<n>'}</>,
@@ -22,13 +24,13 @@ export default function IdTerrainField({
   const [auto, setAuto] = useState(true); // l'utilisateur n'a pas encore édité
 
   // Récupère le prochain ID dès qu'une méthode est choisie
-  const fetchPreview = async () => {
+  const fetchPreview = async (forcer = false) => {
     if (!methodeId) { onChange(''); setWarning(null); return; }
     setLoading(true);
     try {
       const r = await api.get(buildPreviewUrl(methodeId));
       setWarning(r.data.warning || null);
-      if (auto) onChange(r.data.idTerrain || '');
+      if (auto || forcer) onChange(r.data.idTerrain || '');
     } catch {
       setWarning(t('idTerrainField.genError'));
     } finally { setLoading(false); }
@@ -38,6 +40,15 @@ export default function IdTerrainField({
     if (auto) fetchPreview();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [methodeId]);
+
+  // Après un enregistrement en série : on repasse en automatique, même si
+  // l'identifiant précédent avait été tapé à la main.
+  useEffect(() => {
+    if (!actualisation) return;
+    setAuto(true);
+    fetchPreview(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [actualisation]);
 
   const handleManualChange = (e) => {
     setAuto(false);
