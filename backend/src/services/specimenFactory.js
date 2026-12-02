@@ -41,6 +41,7 @@ const { getAccessibleProjetIds, canBypass, projetScopeWhere, assertProjetAccessi
  * @param {boolean}  config.hasHoteId            le modèle a-t-il un champ hoteId ?
  * @param {boolean}  config.hasTypeSpecimen      le modèle a-t-il un typeSpecimenId (référentiel autres-spécimens) ?
  * @param {string[]|null} config.splitContainerTypes  types de container autorisant le mode split (null = tous)
+ * @param {string[]|null} [config.containerTypes]    types de container où ce spécimen peut être rangé (absent = tous)
  * @param {string[]} config.extraFields          champs spécifiques au type, copiés tels quels entre
  *   req.body et les data Prisma (create/update/split) — ex: ['repasSang','organePreleve','parite']
  * @param {function} config.deleteBlockedMessage (refs: {total,...}) => message d'erreur 409 exact
@@ -51,7 +52,7 @@ function createSpecimenService(config) {
   const {
     model, entityLabel, labelLower, refsKey, includeBase, searchClauses,
     taxonomieRequired, taxoType, hasHoteId, hasTypeSpecimen,
-    splitContainerTypes, extraFields, deleteBlockedMessage,
+    splitContainerTypes, extraFields, deleteBlockedMessage, containerTypes = null,
   } = config;
 
   const db = () => prisma[model];
@@ -141,6 +142,16 @@ function createSpecimenService(config) {
     }
   };
 
+  // Rangement autorisé (2026-12-02) : les tiques ne vont qu'en boîte de tubes,
+  // jamais en plaque de 96 puits.
+  const assertTypeContainer = (container) => {
+    if (containerTypes && !containerTypes.includes(container.type)) {
+      throw AppError.badRequest(
+        `Un(e) ${labelLower} se range en ${containerTypes.map((t) => (t === 'BOITE' ? 'boîte de tubes' : 'plaque')).join(' ou ')}, pas en ${container.type === 'PLAQUE' ? 'plaque' : 'boîte'}.`,
+      );
+    }
+  };
+
   const create = async (body, user) => {
     const { methodeId, taxonomieId, typeSpecimenId, idTerrain, nombre, containerId, position, dateCollecte, notes, insertMode } = body;
 
@@ -183,6 +194,7 @@ function createSpecimenService(config) {
     if (cId) {
       container = await prisma.container.findUnique({ where: { id: cId } });
       if (!container) throw AppError.notFound('Container introuvable');
+      assertTypeContainer(container);
     }
 
     const splitAllowed = cId && insertMode === 'split' && nbInt > 1
@@ -294,6 +306,11 @@ function createSpecimenService(config) {
     });
     await assertMethodeAccessible(methode.localite.mission.projetId, user);
     if (body.hoteId !== undefined) await assertHoteDeLaMethode(body.hoteId, before.methodeId);
+    if (containerId) {
+      const container = await prisma.container.findUnique({ where: { id: parseInt(containerId) }, select: { type: true } });
+      if (!container) throw AppError.notFound('Container introuvable');
+      assertTypeContainer(container);
+    }
 
     if (dateCollecte !== undefined && methode.dateReleve) {
       const demandee = dateCollecte ? new Date(dateCollecte) : null;

@@ -62,6 +62,8 @@ const service = createSpecimenService({
   hasHoteId: true,
   hasTypeSpecimen: false,
   splitContainerTypes: ['BOITE'],
+  // Une tique se conserve en tube, rangé en boîte — jamais en plaque à puits.
+  containerTypes: ['BOITE'],
   extraFields: ['gorge', 'partieCorpsHote'],
   deleteBlockedMessage: (refs) =>
     `Suppression impossible : cette tique est référencée par ${refsReason(refs)}. Détachez-la du laboratoire / du pool avant de la supprimer.`,

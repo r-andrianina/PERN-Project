@@ -111,3 +111,35 @@ describe('Tique : gorgement', () => {
     expect((await creer({ stade: 'A', sexe: 'M', gorge: 'G' })).status).toBe(201);
   });
 });
+
+describe('Tique : rangement en boîte seulement', () => {
+  const container = async (type) => {
+    const loc = await prisma.localite.findUnique({ where: { id: ctx.mA.localiteId } });
+    return prisma.container.create({
+      data: { code: `${type}-T`, type, capacity: type === 'PLAQUE' ? 96 : 81, missionId: loc.missionId },
+    });
+  };
+
+  it('refuse une plaque à puits', async () => {
+    const plaque = await container('PLAQUE');
+    const r = await creer({ containerId: plaque.id, position: 'A1' });
+    expect(r.status).toBe(400);
+    expect(r.body.error).toMatch(/boîte de tubes/);
+    expect(await prisma.tique.count()).toBe(0);
+  });
+
+  it('accepte une boîte de tubes', async () => {
+    const boite = await container('BOITE');
+    const r = await creer({ containerId: boite.id, position: '1-1' });
+    expect(r.status).toBe(201);
+  });
+
+  it('refuse aussi de déplacer une tique vers une plaque', async () => {
+    expect((await creer({})).status).toBe(201);
+    const id = (await prisma.tique.findFirst()).id;
+    const plaque = await container('PLAQUE');
+    const r = await request(app).put(`/api/v1/tiques/${id}`)
+      .set('Authorization', `Bearer ${jeton}`).send({ containerId: plaque.id, position: 'A1' });
+    expect(r.status).toBe(400);
+  });
+});
