@@ -143,3 +143,42 @@ describe('Tique : rangement en boîte seulement', () => {
     expect(r.status).toBe(400);
   });
 });
+
+describe('Cascade de saisie : missions de tiques seulement', () => {
+  const lister = (url, params) => request(app).get(`/api/v1${url}`)
+    .set('Authorization', `Bearer ${jeton}`).query(params);
+
+  it('écarte une mission sans méthode à tiques, garde celles qui en ont', async () => {
+    const cdc = await prisma.typeMethodeCollecte.findFirst({ where: { code: 'CDC' } });
+    await methode('MOUSTIQ', cdc.id, 1);
+
+    const toutes = await lister('/missions', {});
+    const tiques = await lister('/missions', { pourSpecimen: 'tique' });
+    expect(toutes.body.missions.map((m) => m.ordreMission)).toContain('OM-MOUSTIQ');
+    expect(tiques.body.missions.map((m) => m.ordreMission).sort()).toEqual(['OM-MENABE', 'OM-VATOVAVY']);
+  });
+
+  it('garde une mission dont la méthode n\'est pas « à tiques » si elle porte déjà des tiques', async () => {
+    const cdc = await prisma.typeMethodeCollecte.findFirst({ where: { code: 'CDC' } });
+    const m = await methode('PIEGE', cdc.id, 1);
+    await prisma.tique.create({ data: { methodeId: m.id, localiteId: m.localiteId, taxonomieId: ctx.sp.id } });
+
+    const r = await lister('/missions', { pourSpecimen: 'tique' });
+    expect(r.body.missions.map((x) => x.ordreMission)).toContain('OM-PIEGE');
+    const loc = await lister('/localites', { missionId: (await prisma.localite.findUnique({ where: { id: m.localiteId } })).missionId, pourSpecimen: 'tique' });
+    expect(loc.body.localites).toHaveLength(1);
+    const met = await lister('/methodes', { localiteId: m.localiteId, pourSpecimen: 'tique' });
+    expect(met.body.methodes.map((x) => x.id)).toEqual([m.id]);
+  });
+
+  it('filtre aussi les méthodes d\'une localité mixte', async () => {
+    const cdc = await prisma.typeMethodeCollecte.findFirst({ where: { code: 'CDC' } });
+    await prisma.methodeCollecte.create({
+      data: { localiteId: ctx.mA.localiteId, typeMethodeId: cdc.id, numero: 2, datePose: new Date('2026-09-01'), dateReleve: new Date('2026-09-02') },
+    });
+    const toutes = await lister('/methodes', { localiteId: ctx.mA.localiteId });
+    const tiques = await lister('/methodes', { localiteId: ctx.mA.localiteId, pourSpecimen: 'tique' });
+    expect(toutes.body.methodes).toHaveLength(2);
+    expect(tiques.body.methodes.map((x) => x.id)).toEqual([ctx.mA.id]);
+  });
+});

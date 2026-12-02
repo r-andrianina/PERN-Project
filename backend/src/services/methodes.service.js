@@ -15,7 +15,9 @@ const INCLUDE_REFS = {
   typeEnvironnement: { select: { id: true, nom: true } },
 };
 
-const list = async ({ localiteId, typeMethodeId, search } = {}, user) => {
+const { filtrerMissions, filtrerLocalites, filtrerMethodes } = require('../utils/methodesParSpecimen');
+
+const list = async ({ localiteId, typeMethodeId, search, pourSpecimen } = {}, user) => {
   const where = {};
   if (localiteId)    where.localiteId    = parseInt(localiteId);
   if (typeMethodeId) where.typeMethodeId = parseInt(typeMethodeId);
@@ -30,6 +32,7 @@ const list = async ({ localiteId, typeMethodeId, search } = {}, user) => {
     const ids = await getAccessibleProjetIds(user.id, user.role);
     Object.assign(where, projetScopeWhere(['localite', 'mission'], ids));
   }
+  filtrerMethodes(where, pourSpecimen);
   return prisma.methodeCollecte.findMany({
     where,
     include: { ...INCLUDE_REFS, _count: { select: { moustiques: true, tiques: true, puces: true } } },

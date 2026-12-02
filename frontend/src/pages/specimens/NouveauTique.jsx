@@ -191,6 +191,7 @@ export default function NouveauTique() {
           </h2>
           <div className="space-y-4">
             <MethodeCascade
+              specimenType="tique"
               methodeId={form.methodeId}
               onChange={(id) => { setErrors((e) => ({ ...e, methodeId: null })); setForm((f) => ({ ...f, methodeId: id, hoteId: '', containerId: '', position: '' })); }}
               onMissionChange={setMissionId}

@@ -209,6 +209,8 @@ export const translations = {
       formatSuffix:      '— modifiable si besoin',
     },
     methodeCascade: {
+      toutesMissions:  'Afficher toutes les missions',
+      aucuneMissionType: 'Aucune mission avec une méthode de collecte de ce type — cochez « Afficher toutes les missions ».',
       mission:         'Mission',
       locality:        'Localité',
       method:          'Méthode de collecte',
@@ -2307,6 +2309,8 @@ export const translations = {
       formatSuffix:      '— editable if needed',
     },
     methodeCascade: {
+      toutesMissions:  'Show all missions',
+      aucuneMissionType: 'No mission with a collection method of this type — tick "Show all missions".',
       mission:         'Mission',
       locality:        'Locality',
       method:          'Collection method',
