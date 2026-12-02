@@ -8,6 +8,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { History, ChevronDown, FileSpreadsheet, ShieldAlert } from 'lucide-react';
 import { Card, Spinner } from '../../components/ui';
+import SpecimenIcon from '../../components/SpecimenIcon';
 import { useApiQuery } from '../../hooks/useApiQuery';
 import { useT, interpolate } from '../../lib/i18n';
 
@@ -56,7 +57,9 @@ export default function HistoriqueImports({ version = 0 }) {
               {items.map((imp, i) => (
                 <li key={`${imp.date}-${i}`} className="py-2.5 flex flex-col sm:flex-row sm:items-start gap-2 sm:gap-4">
                   <div className="flex items-start gap-2 min-w-0 flex-1">
-                    <FileSpreadsheet size={15} className="text-success flex-shrink-0 mt-0.5" />
+                    {imp.type && imp.type !== 'moustique'
+                      ? <SpecimenIcon type={imp.type} size={15} className="flex-shrink-0 mt-0.5" />
+                      : <FileSpreadsheet size={15} className="text-success flex-shrink-0 mt-0.5" />}
                     <div className="min-w-0">
                       <p className="text-sm text-fg font-medium truncate" title={imp.fichier ?? ''}>
                         {imp.fichier ?? t('importPage.historyNoName')}

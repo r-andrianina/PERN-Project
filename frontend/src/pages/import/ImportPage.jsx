@@ -17,6 +17,7 @@ import HistoriqueImports from './HistoriqueImports';
 
 const TEMPLATE_ENDPOINTS = {
   moustique: '/import/template/moustiques',
+  tique:     '/import/template/tiques',
 };
 
 // Doit rester aligné sur MAX_FICHIER_OCTETS (backend/src/utils/excelGuards.js).
@@ -57,7 +58,7 @@ function refuserFichier(file) {
 
 const getTypes = (t) => [
   { key: 'moustique', label: t('importPage.typeMoustiques'), validateEndpoint: '/import/moustiques/validate', importEndpoint: '/import/moustiques', toFixEndpoint: '/import/moustiques/lignes-a-corriger', available: true },
-  { key: 'tique',     label: t('importPage.typeTiques'),     validateEndpoint: null, importEndpoint: null, toFixEndpoint: null, available: false },
+  { key: 'tique',     label: t('importPage.typeTiques'),     validateEndpoint: '/import/tiques/validate', importEndpoint: '/import/tiques', toFixEndpoint: '/import/tiques/lignes-a-corriger', available: true },
   { key: 'puce',      label: t('importPage.typePuces'),      validateEndpoint: null, importEndpoint: null, toFixEndpoint: null, available: false },
 ];
 
@@ -540,6 +541,8 @@ function PhaseReport({ report, file, onBack, onConfirm, loading, progression, er
 
       <ColumnMapping colonnes={report.colonnes} />
 
+      {report.campagnes?.length > 0 && <Campagnes campagnes={report.campagnes} />}
+
       {/* Bannière avertissement si erreurs */}
       {hasErrors && !allInvalid && (
         <div className="flex items-start gap-2 p-3 mb-4 bg-warning/8 border border-warning/20 rounded-xl">
@@ -683,11 +686,25 @@ function PhaseResult({ result, reset }) {
                   <PlusCircle size={10} /> {interpolate(t('importPage.missionCreated'), { nom: m.ordreMission })}
                 </span>
               ))}
-              {result.crees?.localites?.map((l, i) => (
+              {(result.crees?.localites?.length ?? 0) > 12 ? (
+                <span className="flex items-center gap-1 text-xs px-2 py-0.5 rounded-full bg-info/10 text-info font-medium">
+                  <PlusCircle size={10} /> {interpolate(t('importPage.localitesCreatedCount'), { n: result.crees.localites.length })}
+                </span>
+              ) : result.crees?.localites?.map((l, i) => (
                 <span key={i} className="flex items-center gap-1 text-xs px-2 py-0.5 rounded-full bg-info/10 text-info font-medium">
                   <PlusCircle size={10} /> {interpolate(t('importPage.localiteCreated'), { nom: l.nom })}
                 </span>
               ))}
+              {result.crees?.hotes > 0 && (
+                <span className="flex items-center gap-1 text-xs px-2 py-0.5 rounded-full bg-info/10 text-info font-medium">
+                  <PlusCircle size={10} /> {interpolate(t('importPage.hotesCreatedCount'), { n: result.crees.hotes })}
+                </span>
+              )}
+              {result.crees?.boites > 0 && (
+                <span className="flex items-center gap-1 text-xs px-2 py-0.5 rounded-full bg-info/10 text-info font-medium">
+                  <PlusCircle size={10} /> {interpolate(t('importPage.boitesCreatedCount'), { n: result.crees.boites })}
+                </span>
+              )}
             </div>
           )}
 
@@ -732,6 +749,33 @@ function PhaseResult({ result, reset }) {
   );
 }
 
+// ── Campagnes (import des tiques) ────────────────────────────────
+// Les fichiers tiques n'ont pas d'ordre de mission : l'import en crée une par
+// campagne. On la montre AVANT l'import, pour qu'un découpage inattendu se
+// voie à l'aperçu plutôt qu'en base.
+function Campagnes({ campagnes }) {
+  const t = useT();
+  return (
+    <div className="mb-4 rounded-xl border border-border overflow-hidden">
+      <p className="px-3 py-2 bg-surface-2 text-xs font-semibold text-fg">
+        {interpolate(t('importPage.campagnesTitle'), { n: campagnes.length })}
+      </p>
+      <ul className="divide-y divide-border">
+        {campagnes.map((c) => (
+          <li key={c.ordreMission} className="px-3 py-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+            <code className="font-mono text-fg">{c.ordreMission}</code>
+            <span className="text-fg-subtle">{c.debut === c.fin ? c.debut : `${c.debut} → ${c.fin}`}</span>
+            <span className="text-fg-muted">{interpolate(t('importPage.campagneTubes'), { n: c.tubes })}</span>
+            <Badge size="xs" tone={c.existe ? 'default' : 'info'}>
+              {t(c.existe ? 'importPage.campagneExiste' : 'importPage.campagneNouvelle')}
+            </Badge>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 // ── Sidebar guide ────────────────────────────────────────────────
 
 // Ordre et contenu alignés sur TEMPLATE_COLUMNS (import.controller.js).
@@ -767,6 +811,29 @@ const getCols = (t) => [
   { col: 'REMARKS',               champ: t('importPage.colNotes'),        req: false },
 ];
 
+// Format des fichiers de suivi de l'équipe tiques ; ordre et contenu alignés
+// sur TEMPLATE_COLUMNS de importTiques.controller.js, `req` sur les colonnes
+// `requis` de services/importTiques.js.
+const getColsTique = (t) => [
+  { col: 'Projet',                   champ: t('importPage.colProjet'),       req: true  },
+  { col: 'Date of collection',       champ: t('importPage.colDateCollecte'), req: true  },
+  { col: 'Region · District · Commune', champ: t('importPage.colLieu'),      req: false },
+  { col: 'Fokontany',                champ: t('importPage.colFokontany'),    req: true  },
+  { col: 'Longitude · Latitude',     champ: t('importPage.colGps'),          req: false },
+  { col: 'Altitude',                 champ: t('importPage.colAltitude'),     req: false },
+  { col: 'ID host',                  champ: t('importPage.colHote'),         req: false },
+  { col: 'Host species',             champ: t('importPage.colEspeceHote'),   req: false },
+  { col: 'ID stock',                 champ: t('importPage.colIdTerrain'),    req: true  },
+  { col: 'Box number',               champ: t('importPage.colContainer'),    req: false },
+  { col: 'Number in stock',          champ: t('importPage.colNombre'),       req: false },
+  { col: 'Tick species',             champ: t('importPage.colTaxonomie'),    req: true  },
+  { col: 'Tick stage',               champ: t('importPage.colStade'),        req: false },
+  { col: 'Tick sex',                 champ: t('importPage.colSexe'),         req: false },
+  { col: 'Blood feeding',            champ: t('importPage.colGorgement'),    req: false },
+  { col: 'Status in the collection', champ: t('importPage.colStatut'),       req: false },
+  { col: 'Comment',                  champ: t('importPage.colNotes'),        req: false },
+];
+
 // Colonnes lues mais volontairement absentes de la liste : ce sont des REPLIS
 // d'autres colonnes (COLLECTOR_SAMPLE_ID pour SERIES, OTHER_INFORMATIONS et
 // MISC_METADATA pour REMARKS). Les afficher laisserait croire à des champs
@@ -787,7 +854,8 @@ function ColRow({ col, champ, req }) {
 
 function Sidebar({ activeType }) {
   const t = useT();
-  const cols = getCols(t);
+  const tique = activeType === 'tique';
+  const cols = tique ? getColsTique(t) : getCols(t);
   return (
     <aside className="space-y-3 lg:sticky lg:top-4 self-start">
       <Card padding="sm">
@@ -827,6 +895,16 @@ function Sidebar({ activeType }) {
         <p className="text-2xs font-bold text-fg-subtle uppercase tracking-wider mb-2.5 flex items-center gap-1.5">
           <Info size={11} className="text-info" /> {t('importPage.behaviorTitle')}
         </p>
+        {tique ? (
+          <ul className="text-[10.5px] text-fg-muted space-y-1.5 leading-relaxed">
+            <li>• {t('importPage.tiqueBehaviorCampagne')}</li>
+            <li>• {t('importPage.tiqueBehaviorLieu')}</li>
+            <li>• {t('importPage.tiqueBehaviorHote')}</li>
+            <li>• {t('importPage.tiqueBehaviorNettoyage')}</li>
+            <li>• {t('importPage.tiqueBehaviorCoord')}</li>
+            <li>• {t('importPage.tiqueBehaviorStatut')}</li>
+          </ul>
+        ) : (
         <ul className="text-[10.5px] text-fg-muted space-y-1.5 leading-relaxed">
           <li>• {t('importPage.behaviorAutoCreate')} <span className="text-fg font-medium">{t('importPage.behaviorAutoCreateWord')}</span></li>
           <li>• {t('importPage.behaviorGps')}</li>
@@ -835,6 +913,7 @@ function Sidebar({ activeType }) {
           <li>• {t('importPage.behaviorPositionOccupied')}</li>
           <li>• {t('importPage.behaviorIdempotentPrefix')} <span className="text-fg font-medium">{t('importPage.behaviorIdempotentWord')}</span> {t('importPage.behaviorIdempotentSuffix')}</li>
         </ul>
+        )}
       </Card>
     </aside>
   );
@@ -977,6 +1056,21 @@ export default function ImportPage() {
       />
 
       {/* Prérequis */}
+      {activeType === 'tique' ? (
+      <Card padding="sm" className="border-warning/30 bg-warning/5">
+        <div className="flex items-start gap-3">
+          <Info size={16} className="text-warning flex-shrink-0 mt-0.5" />
+          <div className="text-xs text-fg-muted space-y-1">
+            <p className="font-semibold text-fg">{t('importPage.prereqTitle')}</p>
+            <ul className="list-disc ml-4 space-y-0.5">
+              <li>{t('importPage.tiquePrereqFormat')}</li>
+              <li>{t('importPage.tiquePrereqMethode')}</li>
+              <li>{t('importPage.tiquePrereqTaxo')}</li>
+            </ul>
+          </div>
+        </div>
+      </Card>
+      ) : (
       <Card padding="sm" className="border-warning/30 bg-warning/5">
         <div className="flex items-start gap-3">
           <Info size={16} className="text-warning flex-shrink-0 mt-0.5" />
@@ -992,6 +1086,7 @@ export default function ImportPage() {
           </div>
         </div>
       </Card>
+      )}
 
       {/* Onglets type */}
       <div className="flex items-center gap-0.5 p-1 bg-surface-2 rounded-xl w-fit border border-border">

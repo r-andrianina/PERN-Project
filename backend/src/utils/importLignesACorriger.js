@@ -136,9 +136,12 @@ function valeurRecopiable(v) {
  * @param {object} ws          1re feuille du classeur (les données)
  * @param {object} hMap        header map de la feuille
  * @param {object} collecteur  rempli par l'analyse
+ * @param {Function} [colonnesPour] (code, row, hMap) → numéros de colonnes à
+ *   surligner. Par défaut, la table des colonnes moustiques ; l'import des
+ *   tiques (2026-12-02) fournit la sienne, ses en-têtes étant différents.
  * @returns {number} nombre de lignes écrites
  */
-function reduireAuxLignesACorriger(ws, hMap, collecteur) {
+function reduireAuxLignesACorriger(ws, hMap, collecteur, colonnesPour = colonnesDuCode) {
   const lignes = collecteur.lignesEnErreur();
   const entete = ws.getRow(1);
   const nbCol  = Math.max(ws.columnCount, entete.cellCount);
@@ -162,7 +165,7 @@ function reduireAuxLignesACorriger(ws, hMap, collecteur) {
     // Surlignage : une cellule prend le niveau le plus grave qui la désigne.
     const parCol = new Map();
     for (const p of collecteur.problemesDe(rn)) {
-      for (const c of colonnesDuCode(p.code, row, hMap)) {
+      for (const c of colonnesPour(p.code, row, hMap)) {
         const d = parCol.get(c) ?? { niveau: p.niveau, raisons: [] };
         if (p.niveau === 'erreur') d.niveau = 'erreur';
         d.raisons.push(p.raison);
