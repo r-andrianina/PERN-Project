@@ -7,14 +7,19 @@ const { verifyToken, requireRole, requireMinRole } = require('../middlewares/aut
 const { validate } = require('../middlewares/validate');
 const asyncHandler = require('../middlewares/asyncHandler');
 const schema       = require('../schemas/auth.schema');
-const { loginLimiter, publicLimiter } = require('../middlewares/rateLimiter');
+const { loginLimiter, loginIpLimiter, publicLimiter } = require('../middlewares/rateLimiter');
 
 // ── Publiques ─────────────────────────────────────────────────
 router.post('/register', publicLimiter, validate(schema.register), asyncHandler(authCtrl.register));
-router.post('/login',    loginLimiter,  validate(schema.login),    asyncHandler(authCtrl.login));
+// Ordre voulu : le quota par compte d'abord. Un utilisateur bloqué qui
+// insiste est arrêté là, sans consommer le plafond partagé par son bureau.
+router.post('/login',    loginLimiter, loginIpLimiter, validate(schema.login), asyncHandler(authCtrl.login));
 
 // ── Authentifiées ─────────────────────────────────────────────
 router.get('/me', verifyToken, asyncHandler(authCtrl.me));
+// Prolonge la session : verifyToken refait les contrôles de révocation
+// (compte actif, mot de passe inchangé) avant d'émettre un nouveau jeton.
+router.post('/refresh', verifyToken, asyncHandler(authCtrl.refresh));
 router.patch('/me/password', verifyToken, validate(schema.changePassword), asyncHandler(authCtrl.changePassword));
 
 // ── Admin ─────────────────────────────────────────────────────

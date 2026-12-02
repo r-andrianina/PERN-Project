@@ -3,22 +3,52 @@
 
 const { rateLimit, ipKeyGenerator } = require('express-rate-limit');
 
-// 5 tentatives max par IP toutes les 15 minutes sur /auth/login
+// Réponse 429 commune aux deux limiteurs de connexion.
+const refuserConnexion = (req, res, next, options) => {
+  res.set('Retry-After', String(Math.ceil(options.windowMs / 1000)));
+  res.status(429).json(options.message);
+};
+
+// Email tel que le compte le stocke : le limiteur passe AVANT la validation
+// Zod qui le normalise, et « Alice@x » / « alice@x » ne doivent pas avoir
+// chacun leurs 5 essais.
+const emailSoumis = (req) => String(req.body?.email ?? '').trim().toLowerCase();
+
+// 5 échecs max par COMPTE et par IP toutes les 15 minutes sur /auth/login.
+//
+// La clé était l'IP seule jusqu'au 2026-12-02 : derrière le NAT de l'institut,
+// plusieurs postes partagent une adresse, et les fautes de frappe de quelques
+// collègues bloquaient la connexion de tout le monde pendant 15 minutes.
+// Chaque personne a désormais son propre quota ; `loginIpLimiter` ci-dessous
+// borne ce qu'une même IP peut essayer en changeant d'email à chaque fois.
 const loginLimiter = rateLimit({
   windowMs:         15 * 60 * 1000, // 15 minutes
   max:              5,
   standardHeaders:  'draft-7',       // envoie Retry-After + RateLimit-* headers
   legacyHeaders:    false,
   skipSuccessfulRequests: true,       // une connexion réussie ne consomme pas le quota
+  keyGenerator: (req) => `${ipKeyGenerator(req.ip)}|${emailSoumis(req)}`,
   message: {
     error: 'Trop de tentatives de connexion — réessayez dans 15 minutes.',
     retryAfter: '15 minutes',
   },
-  handler: (req, res, next, options) => {
-    const retryAfterSec = Math.ceil(options.windowMs / 1000);
-    res.set('Retry-After', String(retryAfterSec));
-    res.status(429).json(options.message);
+  handler: refuserConnexion,
+});
+
+// Plafond par IP, tous emails confondus : un balayage d'adresses (un essai par
+// compte) contourne le quota par compte. 30 échecs en 15 minutes laissent de
+// la marge à un bureau entier qui se trompe, pas à un balayage.
+const loginIpLimiter = rateLimit({
+  windowMs:         15 * 60 * 1000,
+  max:              30,
+  standardHeaders:  'draft-7',
+  legacyHeaders:    false,
+  skipSuccessfulRequests: true,
+  message: {
+    error: 'Trop de tentatives de connexion depuis ce poste — réessayez dans 15 minutes.',
+    retryAfter: '15 minutes',
   },
+  handler: refuserConnexion,
 });
 
 // Rate limit général pour les routes publiques (inscription, etc.)
@@ -92,4 +122,4 @@ const analyseLimiter = rateLimit({
   message: { error: "Trop d'analyses lancées — patientez quelques minutes avant de réessayer." },
 });
 
-module.exports = { loginLimiter, publicLimiter, searchLimiter, exportLimiter, importLimiter, analyseLimiter };
+module.exports = { loginLimiter, loginIpLimiter, publicLimiter, searchLimiter, exportLimiter, importLimiter, analyseLimiter };

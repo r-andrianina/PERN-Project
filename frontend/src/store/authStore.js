@@ -5,11 +5,25 @@ import { create } from 'zustand';
 import api from '../api/axios';
 import { t } from '../lib/i18n';
 import useLangStore from './languageStore';
+import { jetonExpire } from '../lib/session';
+
+// Un jeton déjà expiré à l'ouverture de l'application est oublié tout de
+// suite : sans cela, la page s'affichait vide, la première requête revenait
+// en 401, et l'utilisateur voyait « Session expirée » puis un rechargement.
+const jetonInitial = (() => {
+  const jeton = localStorage.getItem('token');
+  if (jeton && jetonExpire(jeton)) {
+    localStorage.removeItem('token');
+    localStorage.removeItem('user');
+    return null;
+  }
+  return jeton;
+})();
 
 const useAuthStore = create((set) => ({
   // État initial — récupéré depuis localStorage si déjà connecté
-  user:  JSON.parse(localStorage.getItem('user'))  || null,
-  token: localStorage.getItem('token') || null,
+  user:  jetonInitial ? (JSON.parse(localStorage.getItem('user')) || null) : null,
+  token: jetonInitial,
   isLoading: false,
   error: null,
   isNetworkError: false,

@@ -1995,6 +1995,14 @@ export const translations = {
     connectionBanner: {
       message: 'Connexion au serveur perdue — nouvelle tentative en cours…',
     },
+    session: {
+      expireDans:    'Votre session expire dans {n} minutes.',
+      expireDansUne: 'Votre session expire dans 1 minute.',
+      prolonger:     'Prolonger ma session',
+      prolongee:     'Session prolongée de 8 heures.',
+      echec:         'Impossible de prolonger la session — réessayez.',
+      expiree:       'Session expirée — reconnectez-vous pour reprendre où vous en étiez.',
+    },
     errorBoundary: {
       title:   "Une erreur inattendue s'est produite",
       message: "L'application a rencontré un problème. Rechargez la page ou revenez au tableau de bord.",
@@ -4029,6 +4037,14 @@ export const translations = {
     },
     connectionBanner: {
       message: 'Connection to server lost — retrying…',
+    },
+    session: {
+      expireDans:    'Your session expires in {n} minutes.',
+      expireDansUne: 'Your session expires in 1 minute.',
+      prolonger:     'Extend my session',
+      prolongee:     'Session extended by 8 hours.',
+      echec:         'Could not extend the session — please try again.',
+      expiree:       'Session expired — sign in again to pick up where you left off.',
     },
     errorBoundary: {
       title:   'An unexpected error occurred',

@@ -4,6 +4,7 @@
 import axios from 'axios';
 import { toast } from '../lib/toast';
 import useConnectionStore from '../store/connectionStore';
+import { urlDeConnexion } from '../lib/session';
 
 const api = axios.create({
   baseURL: import.meta.env.VITE_API_URL ?? 'http://localhost:3000/api/v1',
@@ -59,7 +60,10 @@ api.interceptors.response.use(
         localStorage.removeItem('token');
         localStorage.removeItem('user');
         toast.warning('Session expirée — veuillez vous reconnecter.');
-        setTimeout(() => { window.location.href = '/login'; }, 1200);
+        // La page courante voyage dans l'URL : après reconnexion,
+        // l'utilisateur revient là où il travaillait.
+        const ici = window.location.pathname + window.location.search;
+        setTimeout(() => { window.location.href = urlDeConnexion(ici); }, 1200);
       }
     } else if (status === 429) {
       // Rate limit atteint

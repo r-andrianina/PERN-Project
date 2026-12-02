@@ -13,6 +13,7 @@ import GlobalSearch from '../GlobalSearch';
 import NotificationBell from '../NotificationBell';
 import { SseProvider } from '../../lib/sse';
 import ConnectionBanner from '../ConnectionBanner';
+import SessionExpiration from '../SessionExpiration';
 import ChangePasswordModal from '../ChangePasswordModal';
 import Footer from './Footer';
 import Clock from './Clock';
@@ -117,6 +118,7 @@ export default function MainLayout() {
     <div className="flex h-screen bg-bg overflow-hidden">
 
       <ConnectionBanner />
+      <SessionExpiration />
 
       {/* ── BACKDROP MOBILE ── */}
       {sidebarOpen && (

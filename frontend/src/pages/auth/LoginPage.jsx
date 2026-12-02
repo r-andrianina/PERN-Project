@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Eye, EyeOff, AlertCircle, WifiOff, RotateCw, HelpCircle } from 'lucide-react';
 import useAuthStore from '../../store/authStore';
 import { Spinner } from '../../components/ui';
 import { useT } from '../../lib/i18n';
+import { cheminDeRetour } from '../../lib/session';
 
 const inputCls = 'w-full px-3.5 py-2.5 text-sm border border-border-strong rounded-xl bg-surface text-fg hover:border-border-strong focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-colors';
 
@@ -14,6 +15,7 @@ export default function LoginPage() {
   const [showForgot, setShowForgot] = useState(false);
   const { login, isLoading, error, isNetworkError, clearError } = useAuthStore();
   const navigate = useNavigate();
+  const [params] = useSearchParams();
 
   const handleChange = (e) => {
     clearError();
@@ -23,7 +25,7 @@ export default function LoginPage() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     const result = await login(form.email, form.password);
-    if (result.success) navigate('/dashboard');
+    if (result.success) navigate(cheminDeRetour(params.get('retour')), { replace: true });
   };
 
   return (

@@ -69,6 +69,11 @@ const ENTITE_AUTH = 'Auth';
 // (la séquence PostgreSQL commence à 1).
 const AUCUN_UTILISATEUR = 0;
 
+// Hachage d'un mot de passe que personne ne connaît, au même coût (10) que
+// les vrais : il sert à faire durer une connexion sur email inconnu autant
+// qu'une connexion sur mauvais mot de passe. Calculé une fois au démarrage.
+const HASH_FACTICE = bcrypt.hashSync(`aucun-compte-${Date.now()}`, 10);
+
 /**
  * Journalise une tentative de connexion échouée.
  *
@@ -103,18 +108,26 @@ const login = async (req, res) => {
 
   const user = await prisma.user.findUnique({ where: { email } });
   if (!user) {
+    // Comparaison factice : sans elle, un email inconnu répondait sans le
+    // calcul bcrypt (~70 ms) et la durée de réponse trahissait quels comptes
+    // existent, malgré le message identique.
+    await bcrypt.compare(password, HASH_FACTICE);
     await logTentative(req, null, email, 'EMAIL_INCONNU');
     return res.status(401).json({ error: 'Email ou mot de passe incorrect' });
-  }
-  if (!user.actif) {
-    await logTentative(req, user.id, email, 'COMPTE_INACTIF');
-    return res.status(403).json({ error: 'Votre compte est en attente de validation par un administrateur.' });
   }
 
   const ok = await bcrypt.compare(password, user.passwordHash);
   if (!ok) {
     await logTentative(req, user.id, email, 'MOT_DE_PASSE_INVALIDE');
     return res.status(401).json({ error: 'Email ou mot de passe incorrect' });
+  }
+
+  // Le compte en attente n'est signalé qu'APRÈS le bon mot de passe. Testé
+  // avant (jusqu'au 2026-12-02), il révélait à n'importe qui, avec un mot de
+  // passe au hasard, qu'un email était inscrit.
+  if (!user.actif) {
+    await logTentative(req, user.id, email, 'COMPTE_INACTIF');
+    return res.status(403).json({ error: 'Votre compte est en attente de validation par un administrateur.' });
   }
 
   const token = signToken(user);
@@ -153,6 +166,23 @@ const me = async (req, res) => {
   const user = await prisma.user.findUnique({ where: { id: req.user.id }, select: USER_SELECT });
   if (!user) return res.status(404).json({ error: 'Utilisateur introuvable' });
   return res.json({ user });
+};
+
+// =============================================================
+//  REFRESH — prolonger la session
+//  Le client l'appelle quand l'utilisateur clique « Prolonger » peu avant
+//  l'expiration des 8 h. verifyToken a déjà refusé un compte désactivé ou un
+//  jeton antérieur au dernier changement de mot de passe ; le nouveau jeton
+//  est signé depuis la base, donc avec le rôle et les accès à jour.
+// =============================================================
+
+const refresh = async (req, res) => {
+  const user = await prisma.user.findUnique({ where: { id: req.user.id }, select: USER_SELECT });
+  if (!user || !user.actif) {
+    return res.status(401).json({ error: 'Compte désactivé ou introuvable — veuillez vous reconnecter.' });
+  }
+  const { actif: _actif, createdAt: _createdAt, ...profil } = user;
+  return res.json({ token: signToken(user), user: profil });
 };
 
 // =============================================================
@@ -502,7 +532,7 @@ const kickUser = async (req, res) => {
 };
 
 module.exports = {
-  register, login, me,
+  register, login, me, refresh,
   listUsers, createUser, updateUser,
   activateUser, updateSpecimenAccess,
   deleteUser, resetPassword, changePassword,
