@@ -122,4 +122,25 @@ const analyseLimiter = rateLimit({
   message: { error: "Trop d'analyses lancées — patientez quelques minutes avant de réessayer." },
 });
 
-module.exports = { loginLimiter, loginIpLimiter, publicLimiter, searchLimiter, exportLimiter, importLimiter, analyseLimiter };
+// « Mot de passe oublié » : chaque demande compte, réussie ou non (la réponse
+// est toujours 200). 5 par quart d'heure et par poste suffisent largement.
+const reinitLimiter = rateLimit({
+  windowMs:        15 * 60 * 1000,
+  max:             5,
+  standardHeaders: 'draft-7',
+  legacyHeaders:   false,
+  message: { error: 'Trop de demandes — réessayez dans 15 minutes.' },
+});
+
+// Vérification / utilisation d'un lien : un code de 256 bits ne se devine
+// pas, mais on borne quand même les échecs (liens expirés ou faux).
+const lienLimiter = rateLimit({
+  windowMs:        15 * 60 * 1000,
+  max:             20,
+  standardHeaders: 'draft-7',
+  legacyHeaders:   false,
+  skipSuccessfulRequests: true,
+  message: { error: 'Trop de tentatives — réessayez dans 15 minutes.' },
+});
+
+module.exports = { reinitLimiter, lienLimiter, loginLimiter, loginIpLimiter, publicLimiter, searchLimiter, exportLimiter, importLimiter, analyseLimiter };

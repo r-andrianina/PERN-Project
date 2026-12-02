@@ -16,6 +16,10 @@ const ACTIONS = {
   // centre de notifications : ce sont des données de sécurité pour les admins.
   LOGIN:        'LOGIN',
   LOGIN_FAILED: 'LOGIN_FAILED',
+  // Mot de passe par lien à usage unique (2026-12-02), entité 'Auth' aussi.
+  PASSWORD_RESET_REQUESTED: 'PASSWORD_RESET_REQUESTED', // « mot de passe oublié »
+  PASSWORD_LINK_CREATED:    'PASSWORD_LINK_CREATED',    // lien généré par un admin
+  PASSWORD_SET_BY_LINK:     'PASSWORD_SET_BY_LINK',     // lien utilisé
 };
 
 /**

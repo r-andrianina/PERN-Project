@@ -56,17 +56,17 @@ enum TypeSpecimenTaxon {
 
 enum TypeManipulation {
   // Préparation
-  identification_morpho   // E — clé dichotomique, parité, gorgement
-  broyage_pool            // F — homogénéisation, constitution du pool
-  dessication             // A — conservation à sec
+  identification_morpho // E — clé dichotomique, parité, gorgement
+  broyage_pool // F — homogénéisation, constitution du pool
+  dessication // A — conservation à sec
   // Biologie moléculaire
-  extraction              // B — ADN / ARN
-  amplification_pcr       // C — PCR standard
-  qpcr                    // G — qPCR / RT-qPCR (valeur Ct)
-  nested_pcr              // H — PCR nichée (2 rounds)
-  sequencage              // D — Sanger / NGS
+  extraction // B — ADN / ARN
+  amplification_pcr // C — PCR standard
+  qpcr // G — qPCR / RT-qPCR (valeur Ct)
+  nested_pcr // H — PCR nichée (2 rounds)
+  sequencage // D — Sanger / NGS
   // Autre
-  microscopie             // I — glandes salivaires, frottis, oocystes
+  microscopie // I — glandes salivaires, frottis, oocystes
   autre
 }
 
@@ -135,11 +135,15 @@ enum AuditAction {
   // noyé sous une ligne par connexion et par jour.
   LOGIN
   LOGIN_FAILED
+  // Mot de passe par lien à usage unique (2026-12-02), entité 'Auth' aussi.
+  PASSWORD_RESET_REQUESTED
+  PASSWORD_LINK_CREATED
+  PASSWORD_SET_BY_LINK
 }
 
 enum ContainerType {
-  PLAQUE  // 96 puits — 1 spécimen par puit
-  BOITE   // 81 tubes — 1 ou plusieurs spécimens par tube
+  PLAQUE // 96 puits — 1 spécimen par puit
+  BOITE // 81 tubes — 1 ou plusieurs spécimens par tube
 }
 
 // --- Tranche horaire de capture (protocoles horodatés type HLC — Human
@@ -164,31 +168,60 @@ enum TrancheHoraire {
 // =============================================================
 
 model User {
-  id           Int       @id @default(autoincrement())
-  nom          String    @db.VarChar(100)
-  prenom       String    @db.VarChar(100)
-  email        String    @unique @db.VarChar(150)
-  passwordHash String    @map("password_hash")
+  id                 Int                 @id @default(autoincrement())
+  nom                String              @db.VarChar(100)
+  prenom             String              @db.VarChar(100)
+  email              String              @unique @db.VarChar(150)
+  passwordHash       String              @map("password_hash")
   // Horodatage du dernier changement de mot de passe. Sert à révoquer les JWT
   // émis avant ce moment (un token dont l'iat est antérieur est refusé) —
   // reset admin ou changement self-service coupent ainsi les sessions actives.
-  passwordChangedAt  DateTime?          @map("password_changed_at")
-  role               Role               @default(lecteur)
+  passwordChangedAt  DateTime?           @map("password_changed_at")
+  role               Role                @default(lecteur)
   specimensAutorises TypeSpecimenTaxon[] @default(dbgenerated("ARRAY['moustique','tique','puce']::\"TypeSpecimenTaxon\"[]")) @map("specimens_autorises")
-  actif              Boolean            @default(false)
-  createdAt          DateTime           @default(now()) @map("created_at")
-  updatedAt          DateTime           @updatedAt @map("updated_at")
+  actif              Boolean             @default(false)
+  // Demande « mot de passe oublié » faite depuis la page de connexion, en
+  // attente d'un lien généré par un admin. Remise à null quand le lien est
+  // généré ou que le mot de passe change.
+  reinitDemandeeAt   DateTime?           @map("reinit_demandee_at")
+  createdAt          DateTime            @default(now()) @map("created_at")
+  updatedAt          DateTime            @updatedAt @map("updated_at")
 
   // Relations
-  projetsResponsable  Projet[]             @relation("ResponsableProjet")
-  auditLogs           AuditLog[]
-  projetsMembre       MembreProjet[]
-  manipulationsLabo   ManipulationLabo[]   @relation("OperateurManipulation")
-  validationsLabo     ManipulationLabo[]   @relation("ValidateurManipulation")
-  eventsLabo          ManipulationEvent[]
-  notificationReads   NotificationRead[]
+  liensMotDePasse      LienMotDePasse[]
+  liensMotDePasseCrees LienMotDePasse[]    @relation("CreateurLienMotDePasse")
+  projetsResponsable   Projet[]            @relation("ResponsableProjet")
+  auditLogs            AuditLog[]
+  projetsMembre        MembreProjet[]
+  manipulationsLabo    ManipulationLabo[]  @relation("OperateurManipulation")
+  validationsLabo      ManipulationLabo[]  @relation("ValidateurManipulation")
+  eventsLabo           ManipulationEvent[]
+  notificationReads    NotificationRead[]
 
   @@map("users")
+}
+
+// Lien à usage unique pour choisir son mot de passe (2026-12-02).
+// Remplace le mot de passe tapé par l'admin et transmis en clair : l'admin
+// génère un lien, l'utilisateur choisit lui-même son mot de passe.
+// Seule l'EMPREINTE SHA-256 du code est stockée — une fuite de la base ne
+// donne aucun lien utilisable.
+model LienMotDePasse {
+  id          Int       @id @default(autoincrement())
+  userId      Int       @map("user_id")
+  empreinte   String    @unique @db.Char(64)
+  // 'reinitialisation' (24 h) ou 'activation' d'un compte créé par un admin (7 j)
+  motif       String    @db.VarChar(20)
+  expiresAt   DateTime  @map("expires_at")
+  usedAt      DateTime? @map("used_at")
+  createdById Int?      @map("created_by_id")
+  createdAt   DateTime  @default(now()) @map("created_at")
+
+  user      User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdBy User? @relation("CreateurLienMotDePasse", fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@map("liens_mot_de_passe")
 }
 
 // =============================================================
@@ -196,18 +229,18 @@ model User {
 // =============================================================
 
 model Projet {
-  id            Int          @id @default(autoincrement())
-  code          String       @unique @db.VarChar(50)
-  nom           String       @db.VarChar(200)
-  description   String?      @db.Text
-  porteur       String?      @db.VarChar(200)
-  posteAnalytique String?    @map("poste_analytique") @db.VarChar(150)
-  responsableId Int?         @map("responsable_id")
-  dateDebut     DateTime?    @map("date_debut") @db.Date
-  dateFin       DateTime?    @map("date_fin") @db.Date
-  statut        StatutProjet @default(actif)
-  createdAt     DateTime     @default(now()) @map("created_at")
-  updatedAt     DateTime     @updatedAt @map("updated_at")
+  id              Int          @id @default(autoincrement())
+  code            String       @unique @db.VarChar(50)
+  nom             String       @db.VarChar(200)
+  description     String?      @db.Text
+  porteur         String?      @db.VarChar(200)
+  posteAnalytique String?      @map("poste_analytique") @db.VarChar(150)
+  responsableId   Int?         @map("responsable_id")
+  dateDebut       DateTime?    @map("date_debut") @db.Date
+  dateFin         DateTime?    @map("date_fin") @db.Date
+  statut          StatutProjet @default(actif)
+  createdAt       DateTime     @default(now()) @map("created_at")
+  updatedAt       DateTime     @updatedAt @map("updated_at")
 
   responsable User?          @relation("ResponsableProjet", fields: [responsableId], references: [id])
   missions    Mission[]
@@ -240,18 +273,18 @@ model MembreProjet {
 // =============================================================
 
 model Mission {
-  id            Int           @id @default(autoincrement())
-  ordreMission  String        @unique @map("ordre_mission") @db.VarChar(50)
-  projetId      Int           @map("projet_id")
+  id            Int       @id @default(autoincrement())
+  ordreMission  String    @unique @map("ordre_mission") @db.VarChar(50)
+  projetId      Int       @map("projet_id")
   // Fiche du dictionnaire Personnel, et non plus compte utilisateur : un chef
   // ou un agent de terrain n'a pas à avoir un accès à l'application.
-  chefMissionId  Int?          @map("chef_mission_id")
-  dateDebut      DateTime      @map("date_debut") @db.Date
-  dateFin       DateTime?     @map("date_fin") @db.Date
-  objet         String?       @db.Text
-  observations  String?       @db.Text
-  createdAt     DateTime      @default(now()) @map("created_at")
-  updatedAt     DateTime      @updatedAt @map("updated_at")
+  chefMissionId Int?      @map("chef_mission_id")
+  dateDebut     DateTime  @map("date_debut") @db.Date
+  dateFin       DateTime? @map("date_fin") @db.Date
+  objet         String?   @db.Text
+  observations  String?   @db.Text
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
 
   projet      Projet         @relation(fields: [projetId], references: [id], onDelete: Cascade)
   chefMission Personnel?     @relation("ChefMission", fields: [chefMissionId], references: [id], onDelete: SetNull)
@@ -344,9 +377,9 @@ model Localite {
   // (@@unique([localiteId, idTerrain]) sur chaque table de spécimens) : un index
   // unique PostgreSQL ne peut pas traverser une jointure. Pour lister les
   // spécimens d'une localité, passer par `methodes` reste la voie normale.
-  moustiques     Moustique[]
-  tiques         Tique[]
-  puces          Puce[]
+  moustiques      Moustique[]
+  tiques          Tique[]
+  puces           Puce[]
   autresSpecimens AutreSpecimen[]
 
   @@unique([missionId, code])
@@ -608,33 +641,33 @@ model Hote {
 // =============================================================
 
 model Moustique {
-  id             Int       @id @default(autoincrement())
+  id             Int             @id @default(autoincrement())
   // L'identifiant terrain (SERIES) est unique DANS SA LOCALITÉ, pas dans toute
   // la base (changé le 2026-09-09) — cf. @@unique en bas du modèle et le
   // commentaire de `localiteId`.
-  idTerrain      String?   @map("id_terrain") @db.VarChar(50)
-  methodeId      Int       @map("methode_id")
+  idTerrain      String?         @map("id_terrain") @db.VarChar(50)
+  methodeId      Int             @map("methode_id")
   // Copie de `methode.localiteId`, portée ici pour servir de PÉRIMÈTRE
   // D'UNICITÉ à `idTerrain` : un index unique PostgreSQL ne peut pas traverser
   // une jointure. Jamais à resynchroniser — `methodeId` est exclu des schémas
   // de mise à jour des spécimens, et `localiteId` de ceux des méthodes : la
   // chaîne spécimen → méthode → localité est immuable après création.
-  localiteId     Int       @map("localite_id")
-  taxonomieId    Int       @map("taxonomie_id")
-  nombre         Int       @default(1)
-  sexe           Sexe      @default(inconnu)
-  stade          String?   @db.VarChar(50)
-  parite         String?   @db.VarChar(50)
-  repasSang      String?   @default("N") @db.VarChar(3) @map("repas_sang")
-  organePreleve  String?   @map("organe_preleve") @db.VarChar(100)
+  localiteId     Int             @map("localite_id")
+  taxonomieId    Int             @map("taxonomie_id")
+  nombre         Int             @default(1)
+  sexe           Sexe            @default(inconnu)
+  stade          String?         @db.VarChar(50)
+  parite         String?         @db.VarChar(50)
+  repasSang      String?         @default("N") @map("repas_sang") @db.VarChar(3)
+  organePreleve  String?         @map("organe_preleve") @db.VarChar(100)
   trancheHoraire TrancheHoraire? @map("tranche_horaire")
-  solutionId     Int?      @map("solution_id")
-  containerId    Int?      @map("container_id")
-  position       String?   @db.VarChar(10)
-  dateCollecte   DateTime? @map("date_collecte") @db.Date
-  notes          String?   @db.Text
-  createdAt      DateTime  @default(now()) @map("created_at")
-  updatedAt      DateTime  @updatedAt @map("updated_at")
+  solutionId     Int?            @map("solution_id")
+  containerId    Int?            @map("container_id")
+  position       String?         @db.VarChar(10)
+  dateCollecte   DateTime?       @map("date_collecte") @db.Date
+  notes          String?         @db.Text
+  createdAt      DateTime        @default(now()) @map("created_at")
+  updatedAt      DateTime        @updatedAt @map("updated_at")
 
   methode   MethodeCollecte       @relation(fields: [methodeId], references: [id], onDelete: Cascade)
   localite  Localite              @relation(fields: [localiteId], references: [id], onDelete: Cascade)
@@ -702,23 +735,23 @@ model Tique {
 // =============================================================
 
 model Puce {
-  id             Int       @id @default(autoincrement())
+  id           Int       @id @default(autoincrement())
   // Unique dans sa localité, pas globalement — cf. Moustique.
-  idTerrain      String?   @map("id_terrain") @db.VarChar(50)
-  methodeId      Int       @map("methode_id")
-  localiteId     Int       @map("localite_id")
-  hoteId         Int?      @map("hote_id")
-  taxonomieId    Int       @map("taxonomie_id")
-  nombre         Int       @default(1)
-  sexe           Sexe      @default(inconnu)
-  stade          String?   @db.VarChar(50)
-  solutionId     Int?      @map("solution_id")
-  containerId    Int?      @map("container_id")
-  position       String?   @db.VarChar(10)
-  dateCollecte   DateTime? @map("date_collecte") @db.Date
-  notes          String?   @db.Text
-  createdAt      DateTime  @default(now()) @map("created_at")
-  updatedAt      DateTime  @updatedAt @map("updated_at")
+  idTerrain    String?   @map("id_terrain") @db.VarChar(50)
+  methodeId    Int       @map("methode_id")
+  localiteId   Int       @map("localite_id")
+  hoteId       Int?      @map("hote_id")
+  taxonomieId  Int       @map("taxonomie_id")
+  nombre       Int       @default(1)
+  sexe         Sexe      @default(inconnu)
+  stade        String?   @db.VarChar(50)
+  solutionId   Int?      @map("solution_id")
+  containerId  Int?      @map("container_id")
+  position     String?   @db.VarChar(10)
+  dateCollecte DateTime? @map("date_collecte") @db.Date
+  notes        String?   @db.Text
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime  @updatedAt @map("updated_at")
 
   methode   MethodeCollecte       @relation(fields: [methodeId], references: [id], onDelete: Cascade)
   localite  Localite              @relation(fields: [localiteId], references: [id], onDelete: Cascade)
@@ -752,7 +785,7 @@ model Container {
   updatedAt   DateTime      @updatedAt @map("updated_at")
   createdById Int?          @map("created_by")
 
-  mission         Mission       @relation(fields: [missionId], references: [id], onDelete: Cascade)
+  mission         Mission         @relation(fields: [missionId], references: [id], onDelete: Cascade)
   moustiques      Moustique[]
   tiques          Tique[]
   puces           Puce[]
@@ -808,12 +841,12 @@ model AutreSpecimen {
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
 
-  methode      MethodeCollecte      @relation(fields: [methodeId],      references: [id], onDelete: Cascade)
-  localite     Localite             @relation(fields: [localiteId],     references: [id], onDelete: Cascade)
-  typeSpecimen TypeAutreSpecimen    @relation(fields: [typeSpecimenId], references: [id])
-  taxonomie    TaxonomieSpecimen?   @relation(fields: [taxonomieId],    references: [id])
-  solution     SolutionConservation? @relation(fields: [solutionId],   references: [id])
-  container    Container?           @relation(fields: [containerId],    references: [id])
+  methode      MethodeCollecte       @relation(fields: [methodeId], references: [id], onDelete: Cascade)
+  localite     Localite              @relation(fields: [localiteId], references: [id], onDelete: Cascade)
+  typeSpecimen TypeAutreSpecimen     @relation(fields: [typeSpecimenId], references: [id])
+  taxonomie    TaxonomieSpecimen?    @relation(fields: [taxonomieId], references: [id])
+  solution     SolutionConservation? @relation(fields: [solutionId], references: [id])
+  container    Container?            @relation(fields: [containerId], references: [id])
 
   @@unique([localiteId, idTerrain])
   @@index([containerId])
@@ -834,8 +867,8 @@ model Pool {
   createdAt       DateTime @default(now()) @map("created_at")
   createdById     Int?     @map("created_by_id")
 
-  membres        PoolMembre[]
-  manipulations  ManipulationLabo[]
+  membres       PoolMembre[]
+  manipulations ManipulationLabo[]
 
   @@map("pools")
 }
@@ -871,8 +904,8 @@ model PathogeneCible {
   createdById Int?                @map("created_by")
   updatedById Int?                @map("updated_by")
 
-  manipulationsPcr      ManipulationPcr[]
-  manipulationsQpcr     ManipulationQPcr[]
+  manipulationsPcr       ManipulationPcr[]
+  manipulationsQpcr      ManipulationQPcr[]
   manipulationsNestedPcr ManipulationNestedPcr[]
 
   @@map("pathogenes_cibles")
@@ -883,28 +916,28 @@ model PathogeneCible {
 // =============================================================
 
 model ManipulationLabo {
-  id               Int               @id @default(autoincrement())
+  id                Int                @id @default(autoincrement())
   // Cible : spécimen individuel OU pool (contrainte applicative : l'un des deux)
-  specimenType     TypeSpecimenTaxon? @map("specimen_type")
-  specimenId       Int?               @map("specimen_id")
-  poolId           Int?               @map("pool_id")
-  typeManipulation TypeManipulation   @map("type_manipulation")
-  protocole        String?            @db.VarChar(200)
-  operateurId      Int                @map("operateur_id")
-  dateDebut        DateTime           @default(now()) @map("date_debut")
-  dateFin          DateTime?          @map("date_fin")
-  statut           StatutResultat     @default(brut)
-  valideParId      Int?               @map("valide_par_id")
-  valideLe         DateTime?          @map("valide_le")
-  motifInvalidation String?           @map("motif_invalidation") @db.Text
-  notes            String?            @db.Text
-  createdAt        DateTime           @default(now()) @map("created_at")
-  updatedAt        DateTime           @updatedAt @map("updated_at")
+  specimenType      TypeSpecimenTaxon? @map("specimen_type")
+  specimenId        Int?               @map("specimen_id")
+  poolId            Int?               @map("pool_id")
+  typeManipulation  TypeManipulation   @map("type_manipulation")
+  protocole         String?            @db.VarChar(200)
+  operateurId       Int                @map("operateur_id")
+  dateDebut         DateTime           @default(now()) @map("date_debut")
+  dateFin           DateTime?          @map("date_fin")
+  statut            StatutResultat     @default(brut)
+  valideParId       Int?               @map("valide_par_id")
+  valideLe          DateTime?          @map("valide_le")
+  motifInvalidation String?            @map("motif_invalidation") @db.Text
+  notes             String?            @db.Text
+  createdAt         DateTime           @default(now()) @map("created_at")
+  updatedAt         DateTime           @updatedAt @map("updated_at")
 
-  operateur  User   @relation("OperateurManipulation", fields: [operateurId], references: [id])
-  validePar  User?  @relation("ValidateurManipulation", fields: [valideParId], references: [id])
-  pool       Pool?  @relation(fields: [poolId], references: [id])
-  events     ManipulationEvent[]
+  operateur User                @relation("OperateurManipulation", fields: [operateurId], references: [id])
+  validePar User?               @relation("ValidateurManipulation", fields: [valideParId], references: [id])
+  pool      Pool?               @relation(fields: [poolId], references: [id])
+  events    ManipulationEvent[]
 
   // Modules (un seul renseigné selon typeManipulation)
   identificationMorpho ManipulationIdentificationMorpho?
@@ -950,16 +983,16 @@ model ManipulationEvent {
 // =============================================================
 
 model ManipulationIdentificationMorpho {
-  manipulationId    Int              @id @map("manipulation_id")
-  cleUtilisee       String?          @map("cle_utilisee") @db.VarChar(200)
-  especeIdentifiee  String?          @map("espece_identifiee") @db.VarChar(200)
-  niveauConfiance   NiveauConfiance? @map("niveau_confiance")
-  stadeConfirme     String?          @map("stade_confirme") @db.VarChar(50)
-  gorgement         String?          @db.VarChar(50)
-  pariteMethode     String?          @map("parite_methode") @db.VarChar(100)
-  pariteResultat    String?          @map("parite_resultat") @db.VarChar(50)
-  partiesPrelevees  String?          @map("parties_prelevees") @db.VarChar(200)
-  observations      String?          @db.Text
+  manipulationId   Int              @id @map("manipulation_id")
+  cleUtilisee      String?          @map("cle_utilisee") @db.VarChar(200)
+  especeIdentifiee String?          @map("espece_identifiee") @db.VarChar(200)
+  niveauConfiance  NiveauConfiance? @map("niveau_confiance")
+  stadeConfirme    String?          @map("stade_confirme") @db.VarChar(50)
+  gorgement        String?          @db.VarChar(50)
+  pariteMethode    String?          @map("parite_methode") @db.VarChar(100)
+  pariteResultat   String?          @map("parite_resultat") @db.VarChar(50)
+  partiesPrelevees String?          @map("parties_prelevees") @db.VarChar(200)
+  observations     String?          @db.Text
 
   manipulation ManipulationLabo @relation(fields: [manipulationId], references: [id], onDelete: Cascade)
 
@@ -971,14 +1004,14 @@ model ManipulationIdentificationMorpho {
 // =============================================================
 
 model ManipulationBroyagePool {
-  manipulationId      Int          @id @map("manipulation_id")
-  poolId              Int?         @map("pool_id_cree")
-  methodeBroyage      TypeBroyage? @map("methode_broyage")
-  tamponUtilise       String?      @map("tampon_utilise") @db.VarChar(200)
-  volumeTamponUl      Float?       @map("volume_tampon_ul")
-  parametresBroyeur   String?      @map("parametres_broyeur") @db.VarChar(100)
-  volumeRecupereUl    Float?       @map("volume_recupere_ul")
-  aspectMacro         String?      @map("aspect_macro") @db.VarChar(100)
+  manipulationId    Int          @id @map("manipulation_id")
+  poolId            Int?         @map("pool_id_cree")
+  methodeBroyage    TypeBroyage? @map("methode_broyage")
+  tamponUtilise     String?      @map("tampon_utilise") @db.VarChar(200)
+  volumeTamponUl    Float?       @map("volume_tampon_ul")
+  parametresBroyeur String?      @map("parametres_broyeur") @db.VarChar(100)
+  volumeRecupereUl  Float?       @map("volume_recupere_ul")
+  aspectMacro       String?      @map("aspect_macro") @db.VarChar(100)
 
   manipulation ManipulationLabo @relation(fields: [manipulationId], references: [id], onDelete: Cascade)
 
@@ -1010,20 +1043,20 @@ model ManipulationDessication {
 // =============================================================
 
 model ManipulationExtraction {
-  manipulationId          Int                 @id @map("manipulation_id")
-  typeAcideNucleique      TypeAcideNucleique? @map("type_acide_nucleique")
-  typeKit                 String?             @map("type_kit") @db.VarChar(200)
-  methodeExtraction       MethodeExtraction?  @map("methode_extraction")
-  methodeHomogeneisation  TypeBroyage?        @map("methode_homogeneisation")
-  quantiteTissuMg         Float?              @map("quantite_tissu_mg")
-  numerotLot              String?             @map("numerot_lot") @db.VarChar(100)
-  volumeElutionUl         Float?              @map("volume_elution_ul")
-  controlExtraction       Boolean?            @map("control_extraction")
-  concentrationAdn        Float?              @map("concentration_adn")
-  pureteA260A280          Float?              @map("purete_a260_a280")
-  pureteA260A230          Float?              @map("purete_a260_a230")
-  volumeFinalUl           Float?              @map("volume_final_ul")
-  idTubeAdn               String?             @map("id_tube_adn") @db.VarChar(100)
+  manipulationId         Int                 @id @map("manipulation_id")
+  typeAcideNucleique     TypeAcideNucleique? @map("type_acide_nucleique")
+  typeKit                String?             @map("type_kit") @db.VarChar(200)
+  methodeExtraction      MethodeExtraction?  @map("methode_extraction")
+  methodeHomogeneisation TypeBroyage?        @map("methode_homogeneisation")
+  quantiteTissuMg        Float?              @map("quantite_tissu_mg")
+  numerotLot             String?             @map("numerot_lot") @db.VarChar(100)
+  volumeElutionUl        Float?              @map("volume_elution_ul")
+  controlExtraction      Boolean?            @map("control_extraction")
+  concentrationAdn       Float?              @map("concentration_adn")
+  pureteA260A280         Float?              @map("purete_a260_a280")
+  pureteA260A230         Float?              @map("purete_a260_a230")
+  volumeFinalUl          Float?              @map("volume_final_ul")
+  idTubeAdn              String?             @map("id_tube_adn") @db.VarChar(100)
 
   manipulation ManipulationLabo @relation(fields: [manipulationId], references: [id], onDelete: Cascade)
 
@@ -1064,7 +1097,7 @@ model ManipulationPcr {
 model ManipulationQPcr {
   manipulationId    Int             @id @map("manipulation_id")
   pathogeneCibleId  Int?            @map("pathogene_cible_id")
-  typePcr           String?         @map("type_pcr") @db.VarChar(20)   // qPCR / RT-qPCR
+  typePcr           String?         @map("type_pcr") @db.VarChar(20) // qPCR / RT-qPCR
   geneCible         String?         @map("gene_cible") @db.VarChar(200)
   amorceForward     String?         @map("amorce_forward") @db.VarChar(300)
   amorceReverse     String?         @map("amorce_reverse") @db.VarChar(300)
@@ -1146,15 +1179,15 @@ model ManipulationSequencage {
 // =============================================================
 
 model ManipulationMicroscopie {
-  manipulationId    Int              @id @map("manipulation_id")
-  typeExamen        TypeExamenMicro? @map("type_examen")
-  coloration        String?          @db.VarChar(100)
-  grossissement     String?          @db.VarChar(50)
-  resultat          StatutBandeGel?
-  stadeObserve      String?          @map("stade_observe") @db.VarChar(200)
-  densiteParasitaire String?         @map("densite_parasitaire") @db.VarChar(100)
-  imageMicroPath    String?          @map("image_micro_path") @db.VarChar(500)
-  observations      String?          @db.Text
+  manipulationId     Int              @id @map("manipulation_id")
+  typeExamen         TypeExamenMicro? @map("type_examen")
+  coloration         String?          @db.VarChar(100)
+  grossissement      String?          @db.VarChar(50)
+  resultat           StatutBandeGel?
+  stadeObserve       String?          @map("stade_observe") @db.VarChar(200)
+  densiteParasitaire String?          @map("densite_parasitaire") @db.VarChar(100)
+  imageMicroPath     String?          @map("image_micro_path") @db.VarChar(500)
+  observations       String?          @db.Text
 
   manipulation ManipulationLabo @relation(fields: [manipulationId], references: [id], onDelete: Cascade)
 

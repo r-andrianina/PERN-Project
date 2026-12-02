@@ -57,6 +57,17 @@ const useAuthStore = create((set) => ({
   },
 
   // =============================================================
+  //  OUVRIR SESSION
+  //  Après un mot de passe choisi via un lien : le serveur renvoie déjà un
+  //  jeton, inutile de redemander le mot de passe qu'on vient de saisir.
+  // =============================================================
+  ouvrirSession: (token, user) => {
+    localStorage.setItem('token', token);
+    localStorage.setItem('user', JSON.stringify(user));
+    set({ token, user, isLoading: false, error: null, isNetworkError: false });
+  },
+
+  // =============================================================
   //  LOGOUT
   // =============================================================
   logout: () => {
