@@ -6,7 +6,7 @@ import ReferentielSimplePage from './ReferentielSimplePage';
 import useAuthStore from '../../store/authStore';
 import { Button } from '../../components/ui';
 import { useT, interpolate } from '../../lib/i18n';
-import { hasMinRole } from '../../lib/roles';
+import { peut } from '../../lib/roles';
 
 const getConfig = (t, peutImporter) => ({
   endpoint:     'personnel',
@@ -139,6 +139,6 @@ function ImportAnnuaire({ onImported }) {
 export default function PersonnelPage() {
   const t = useT();
   const { user } = useAuthStore();
-  const peutImporter = hasMinRole(user?.role, 'superviseur');
+  const peutImporter = peut(user?.role, 'dictionnaire.gerer');
   return <ReferentielSimplePage config={getConfig(t, peutImporter)} />;
 }

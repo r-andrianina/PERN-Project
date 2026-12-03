@@ -3,13 +3,13 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { Bug, FlaskConical, FileText, Pencil, Trash2, Save, X, MapPin, Plus, Minus, Microscope } from 'lucide-react';
 import api from '../../api/axios';
 import { Card, Badge, Button, PageHeader, Spinner, Breadcrumb, DatePicker } from '../../components/ui';
-import useAuthStore from '../../store/authStore';
 import { taxoLabel } from '../../utils/taxoLabel';
 import { toast } from '../../lib/toast';
 import { dialog } from '../../lib/dialog';
 import { useT, interpolate } from '../../lib/i18n';
 import { Field, SidebarRow } from '../../components/SpecimenDetailParts';
 import AnalysesLabo from '../../components/AnalysesLabo';
+import { usePeut } from '../../hooks/usePeut';
 
 const SEXE_TONE  = { M: 'info', F: 'danger', inconnu: 'default' };
 
@@ -18,9 +18,9 @@ export default function AutreSpecimenDetail() {
   const SEXE_LABEL = { M: t('sexe.M'), F: t('sexe.F'), inconnu: t('sexe.inconnu') };
   const { id } = useParams();
   const navigate = useNavigate();
-  const { user } = useAuthStore();
-  const canEdit  = ['admin', 'superviseur', 'chercheur', 'technicien'].includes(user?.role);
-  const isAdmin  = user?.role === 'admin';
+  const peut = usePeut();
+  const canEdit  = peut('specimens.saisir');
+  const isAdmin  = peut('donnees.supprimer');
 
   const [specimen,  setSpecimen]  = useState(null);
   const [loading,   setLoading]   = useState(true);

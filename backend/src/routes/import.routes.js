@@ -5,7 +5,7 @@ const multer       = require('multer');
 const path         = require('path');
 const ctrl         = require('../controllers/import.controller');
 const historique   = require('../controllers/importHistorique.controller');
-const { verifyToken, requireMinRole, checkSpecimenAccess } = require('../middlewares/auth.middleware');
+const { verifyToken, checkSpecimenAccess, requirePermission } = require('../middlewares/auth.middleware');
 const { importLimiter, analyseLimiter } = require('../middlewares/rateLimiter');
 const asyncHandler = require('../middlewares/asyncHandler');
 const AppError     = require('../utils/AppError');
@@ -58,7 +58,7 @@ router.use(verifyToken);
 // GET /api/v1/import/template/moustiques — accessible à tous les rôles
 router.get('/template/moustiques', asyncHandler(ctrl.getTemplateMoustiques));
 
-router.use(requireMinRole('technicien'));
+router.use(requirePermission('donnees.importer'));
 
 // GET /api/v1/import/historique — derniers imports (les siens ; tous pour
 // superviseur/admin). Lecture seule de l'audit, cf. importHistorique.controller.

@@ -1,5 +1,5 @@
 const { z } = require('zod');
-const { ROLE_ORDER, SPECIMEN_TYPES, DEFAULT_SPECIMEN_ACCESS } = require('../config/rbac'); // source unique (F2)
+const { ROLE_ORDER, ROLES_ATTRIBUABLES, SPECIMEN_TYPES, DEFAULT_SPECIMEN_ACCESS } = require('../config/rbac'); // source unique (F2)
 
 const emailStr    = z.string().email('Format email invalide').toLowerCase();
 // Politique renforcée (2026-08-17) : 8 → 10 caractères + au moins une lettre
@@ -10,6 +10,10 @@ const passwordStr = z.string()
   .regex(/[a-zA-Z]/, 'Le mot de passe doit contenir au moins une lettre')
   .regex(/[0-9]/,     'Le mot de passe doit contenir au moins un chiffre');
 const roleEnum    = z.enum(ROLE_ORDER);
+// Un nouveau compte ne reçoit qu'un des quatre rôles actuels : « superviseur »
+// n'est plus attribué (cf. config/rbac.js). La modification accepte encore
+// l'ancien code pour qu'un compte existant puisse être édité sans changer de rôle.
+const roleAttribuable = z.enum(ROLES_ATTRIBUABLES);
 const specimensEnum = z.array(z.enum(SPECIMEN_TYPES));
 
 const login = z.object({
@@ -31,7 +35,7 @@ const createUser = z.object({
   prenom:            z.string().trim().min(1).max(100),
   email:             emailStr,
   password:          passwordStr,
-  role:              roleEnum.default('lecteur'),
+  role:              roleAttribuable.default('lecteur'),
   actif:             z.boolean().default(true),
   specimensAutorises: specimensEnum.default(DEFAULT_SPECIMEN_ACCESS),
 });

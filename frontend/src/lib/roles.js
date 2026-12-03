@@ -12,11 +12,38 @@ const DEFAULT_ROLE_LEVELS = {
   technicien:  2,
   lecteur:     1,
 };
-const DEFAULT_BYPASS_ROLES = ['admin', 'superviseur'];
+const DEFAULT_BYPASS_ROLES = ['admin', 'superviseur', 'chercheur'];
+
+// Rôles proposés à la création d'un compte (2026-12-03) : « superviseur »
+// n'est plus attribué, les comptes existants gardent les droits d'un
+// gestionnaire de données.
+const DEFAULT_ROLES_ATTRIBUABLES = ['admin', 'chercheur', 'technicien', 'lecteur'];
+
+// Matrice des droits — repli de backend/src/config/rbac.js PERMISSIONS, qui
+// fait foi et remplace ces valeurs à l'hydratation.
+const ADMIN   = ['admin'];
+const GESTION = ['admin', 'superviseur', 'chercheur'];
+const SAISIE  = [...GESTION, 'technicien'];
+const DEFAULT_PERMISSIONS = {
+  'specimens.saisir':    SAISIE,
+  'labo.saisir':         SAISIE,
+  'donnees.explorer':    SAISIE,
+  'labo.valider':        GESTION,
+  'terrain.gerer':       GESTION,
+  'projets.membres':     GESTION,
+  'dictionnaire.gerer':  GESTION,
+  'donnees.importer':    GESTION,
+  'donnees.exporter':    GESTION,
+  'utilisateurs.lister': GESTION,
+  'donnees.supprimer':   ADMIN,
+  'administration':      ADMIN,
+};
 
 // État courant, remplacé par hydrateRbac() une fois la config backend reçue.
 let roleLevels  = { ...DEFAULT_ROLE_LEVELS };
 let bypassRoles = [...DEFAULT_BYPASS_ROLES];
+let permissions = { ...DEFAULT_PERMISSIONS };
+let rolesAttribuables = [...DEFAULT_ROLES_ATTRIBUABLES];
 
 /** Alimente la config RBAC depuis le backend (F2). Repli conservé si absent. */
 export const hydrateRbac = (config) => {
@@ -33,6 +60,12 @@ export const hydrateRbac = (config) => {
   if (Array.isArray(config?.bypassRoles) && config.bypassRoles.length) {
     bypassRoles = config.bypassRoles;
   }
+  if (config?.permissions && Object.keys(config.permissions).length) {
+    permissions = config.permissions;
+  }
+  if (Array.isArray(config?.rolesAttribuables) && config.rolesAttribuables.length) {
+    rolesAttribuables = config.rolesAttribuables;
+  }
 };
 
 /** Niveaux courants (lecture seule) — surtout utile pour le debug. */
@@ -42,7 +75,19 @@ export const getRoleLevels = () => ({ ...roleLevels });
 export const hasMinRole = (userRole, minRole) =>
   (roleLevels[userRole] ?? 0) >= (roleLevels[minRole] ?? 0);
 
-/** admin et superviseur voient tout — bypass membership, specimen filter, etc. */
+/**
+ * Le rôle détient-il la permission ? Les écrans demandent une permission,
+ * jamais un rôle : la même table décide côté serveur (requirePermission).
+ */
+export const peut = (userRole, permission) => (permissions[permission] || []).includes(userRole);
+
+/** Matrice courante { permission: [rôles] } — page « Rôles et droits ». */
+export const getPermissions = () => ({ ...permissions });
+
+/** Rôles proposés à la création / modification d'un compte. */
+export const getRolesAttribuables = () => [...rolesAttribuables];
+
+/** Administrateur et gestionnaires voient tout — bypass membership, specimen filter, etc. */
 export const canBypass = (userRole) => bypassRoles.includes(userRole);
 
 // Libellé/description d'un rôle, traduits selon la langue courante — appelés

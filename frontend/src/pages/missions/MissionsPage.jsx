@@ -1,10 +1,10 @@
 import { useState, useMemo } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { MapPin, Plus, ChevronRight, Calendar, User } from 'lucide-react';
-import useAuthStore from '../../store/authStore';
 import { Card, Badge, Button, EmptyState, PageHeader, Spinner, DataTable, Pagination } from '../../components/ui';
 import { useApiQuery } from '../../hooks';
 import { useT, interpolate } from '../../lib/i18n';
+import { usePeut } from '../../hooks/usePeut';
 
 // Statut d'avancement, calculé par le serveur (backend/src/utils/missionStatut.js)
 // et jamais saisi. L'ordre ci-dessous est celui du cycle de vie d'une mission,
@@ -100,9 +100,9 @@ export default function MissionsPage() {
     },
   ];
 
-  const { user } = useAuthStore();
+  const peut = usePeut();
   const navigate  = useNavigate();
-  const canCreate = ['admin', 'chercheur'].includes(user?.role);
+  const canCreate = peut('terrain.gerer');
 
   const { data, loading: isLoading } = useApiQuery('/missions', { select: (r) => r.missions ?? [] });
 

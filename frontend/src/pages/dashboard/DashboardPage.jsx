@@ -8,6 +8,7 @@ import {
   ResponsiveContainer, Cell, PieChart, Pie,
 } from 'recharts';
 import useAuthStore from '../../store/authStore';
+import { canBypass, peut } from '../../lib/roles';
 import { Card, EmptyState, Spinner } from '../../components/ui';
 import { useApiQuery } from '../../hooks';
 import SpecimenIcon from '../../components/SpecimenIcon';
@@ -78,7 +79,7 @@ export default function DashboardPage() {
 
   const missions = stats?.missionsRecentes ?? [];
 
-  const canSee = (type) => user?.role === 'admin' || (user?.specimensAutorises || []).includes(type);
+  const canSee = (type) => canBypass(user?.role) || (user?.specimensAutorises || []).includes(type);
 
   const hour     = new Date().getHours();
   const greeting = hour < 12 ? t('dashboard.greetingMorning') : hour < 18 ? t('dashboard.greetingAfternoon') : t('dashboard.greetingEvening');
@@ -116,7 +117,8 @@ export default function DashboardPage() {
           icon={FolderOpen} iconColor="text-primary" iconBg="bg-primary/10" />
         <DashboardStat label={t('dashboard.missions')} value={totaux.missions} to="/missions"
           icon={MapPin} iconColor="text-info" iconBg="bg-info/10" />
-        <DashboardStat label={t('dashboard.totalSpecimens')} value={totalSpecimens} to="/recherche"
+        <DashboardStat label={t('dashboard.totalSpecimens')} value={totalSpecimens}
+          to={peut(user?.role, 'donnees.explorer') ? '/recherche' : '/carte'}
           icon={Microscope} iconColor="text-role-admin" iconBg="bg-role-admin/10" />
         {canSee('moustique') && (
           <DashboardStat label={t('dashboard.moustiques')} value={totalMoustiques} to="/specimens/moustiques"

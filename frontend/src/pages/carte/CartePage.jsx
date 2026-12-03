@@ -16,6 +16,7 @@ import 'leaflet.markercluster';
 import 'leaflet.markercluster/dist/MarkerCluster.css';
 import api from '../../api/axios';
 import useAuthStore from '../../store/authStore';
+import { canBypass, peut } from '../../lib/roles';
 import { Spinner } from '../../components/ui';
 import { createBaseLayer } from '../../lib/mapLayers';
 import MapSearchBar from '../../components/MapSearchBar';
@@ -117,7 +118,7 @@ function buildMarkerHtml(point, visibleTypes, typeCfg) {
 const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 // ── Construction HTML du popup ────────────────────────────────
-function buildPopupHtml(point, visibleTypes, typeCfg, t) {
+function buildPopupHtml(point, visibleTypes, typeCfg, t, lienExploration) {
   const { localite, typeMethode, dateCollecte, methodeId, specimens } = point;
   const mission = localite?.mission;
 
@@ -163,7 +164,7 @@ function buildPopupHtml(point, visibleTypes, typeCfg, t) {
       </div>
       ${dateStr ? `<div style="font-size:11px;color:#374151;margin-bottom:8px;"><span style="color:#9ca3af;">${esc(t('cartePage.popupDate'))}</span> ${esc(dateStr)}</div>` : ''}
       ${specimenRows}
-      <a
+      ${lienExploration ? `<a
         href="/recherche?methodeId=${encodeURIComponent(methodeId)}"
         style="
           display:block;margin-top:10px;
@@ -172,7 +173,7 @@ function buildPopupHtml(point, visibleTypes, typeCfg, t) {
           border-radius:8px;font-size:11px;font-weight:600;
           text-decoration:none;cursor:pointer;
         "
-      >${esc(t('cartePage.popupSeeInSearch'))}</a>
+      >${esc(t('cartePage.popupSeeInSearch'))}</a>` : ''}
     </div>
   `;
 }
@@ -184,7 +185,7 @@ export default function CartePage() {
   const { user } = useAuthStore();
 
   // Types autorisés pour cet utilisateur
-  const autorises = user?.role === 'admin'
+  const autorises = canBypass(user?.role)
     ? ['moustique', 'tique', 'puce']
     : (user?.specimensAutorises || []);
 
@@ -289,7 +290,7 @@ export default function CartePage() {
 
       marqueurs.push(
         L.marker(latlng, { icon, typeDominant: dominant })
-          .bindPopup(buildPopupHtml(point, visibleTypes, typeCfg, t), {
+          .bindPopup(buildPopupHtml(point, visibleTypes, typeCfg, t, peut(user?.role, 'donnees.explorer')), {
             maxWidth: 300,
             className: 'specimen-popup',
           })
@@ -304,7 +305,7 @@ export default function CartePage() {
     if (bounds.length > 0) {
       try { map.fitBounds(bounds, { padding: [40, 40], maxZoom: 12 }); } catch { /* fitBounds can throw on empty/invalid bounds */ }
     }
-  }, [points, visibleTypes, loading, typeCfg, t]);
+  }, [points, visibleTypes, loading, typeCfg, t, user?.role]);
 
   const toggleType = (type) => {
     setVisibleTypes(prev => {

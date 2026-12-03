@@ -1,8 +1,8 @@
 import { Link } from 'react-router-dom';
 import { BookOpen, Bug, Rabbit, FlaskConical, Map, Trees, Beaker, History, ChevronRight, Layers, Biohazard, Users } from 'lucide-react';
-import useAuthStore from '../../store/authStore';
 import { Card, PageHeader } from '../../components/ui';
 import { useT } from '../../lib/i18n';
+import { usePeut } from '../../hooks/usePeut';
 
 const getCards = (t) => [
   { path: '/dictionnaire/personnel',              label: t('personnel.titre'),                          desc: t('personnel.cardDesc'),                     Icon: Users,        iconCls: 'text-primary bg-primary/10' },
@@ -18,7 +18,7 @@ const getCards = (t) => [
 
 export default function DictionnairePage() {
   const t = useT();
-  const { user } = useAuthStore();
+  const peut = usePeut();
   const cards = getCards(t);
 
   return (
@@ -47,7 +47,7 @@ export default function DictionnairePage() {
           </Link>
         ))}
 
-        {user?.role === 'admin' && (
+        {peut('administration') && (
           <Link to="/dictionnaire/audit-logs" className="block group">
             <Card padding="sm" className="hover:shadow-card-md transition-shadow border-dashed">
               <div className="flex items-start gap-4">

@@ -77,12 +77,15 @@ describe('fichier déjà importé', () => {
     expect(audit.some((a) => a.newValues.force === true)).toBe(true);
   });
 
-  it('un technicien ne peut pas forcer, et l\'aperçu le lui dit', async () => {
+  // 2026-12-03 : l'import est réservé aux gestionnaires de données. Un
+  // opérateur de saisie (technicien) n'a plus ni l'aperçu ni le forçage — et
+  // tous ceux qui importent peuvent forcer.
+  it('un opérateur de saisie n’a accès ni à l’aperçu ni au forçage', async () => {
     const fichier = await fabriquerXlsx([{ series: 'ZZZ_1', mission: 'OM-R' }]);
     await importer(token, fichier);
     const tech = await connecterTechnicien();
 
-    expect((await analyser(tech, fichier)).body.peutForcer).toBe(false);
+    expect((await analyser(tech, fichier)).status).toBe(403);
     const r = await forcer(tech, fichier);
     expect(r.status).toBe(403);
     expect(await tubesDeLaMission('OM-R')).toEqual(['ZZZ_1']);

@@ -6,14 +6,12 @@ import {
 } from 'lucide-react';
 import api from '../../api/axios';
 import { Card, Badge, Button, PageHeader, Spinner, Select, Breadcrumb } from '../../components/ui';
-import useAuthStore from '../../store/authStore';
+import { usePeut } from '../../hooks/usePeut';
 import { toast } from '../../lib/toast';
 import { dialog } from '../../lib/dialog';
 import { taxoLabel as _taxoLabel } from '../../utils/taxoLabel';
 import { useT, interpolate } from '../../lib/i18n';
 
-const ROLES = { admin: 5, superviseur: 4, chercheur: 3, technicien: 2, lecteur: 1 };
-const isMin = (r, m) => (ROLES[r] || 0) >= (ROLES[m] || 0);
 
 const SEXE_TONE  = { M: 'info', F: 'danger', inconnu: 'default' };
 const taxoLabel   = (tx) => tx ? _taxoLabel(tx) : '—';
@@ -67,9 +65,9 @@ export default function HoteDetail() {
   const SEXE_LABEL = { M: t('sexe.M'), F: t('sexe.F'), inconnu: t('sexe.inconnu') };
   const { id } = useParams();
   const navigate = useNavigate();
-  const { user } = useAuthStore();
-  const canEdit   = isMin(user?.role, 'technicien');
-  const canDelete = isMin(user?.role, 'chercheur');
+  const peut = usePeut();
+  const canEdit   = peut('specimens.saisir');
+  const canDelete = peut('donnees.supprimer');
 
   const [hote,       setHote]       = useState(null);
   const [taxonomies, setTaxonomies] = useState([]);

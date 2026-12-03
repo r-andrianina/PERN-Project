@@ -1,7 +1,7 @@
 const express      = require('express');
 const router       = express.Router();
 const ctrl         = require('../controllers/labo.controller');
-const { verifyToken, requireRole, requireMinRole } = require('../middlewares/auth.middleware');
+const { verifyToken, requirePermission } = require('../middlewares/auth.middleware');
 const asyncHandler = require('../middlewares/asyncHandler');
 const { validate }  = require('../middlewares/validate');
 const schema        = require('../schemas/labo.schema');
@@ -76,19 +76,19 @@ router.get('/specimen/:specimenType/:specimenId', asyncHandler(ctrl.getAnalysesS
 router.get('/',    asyncHandler(ctrl.listManipulations));
 router.get('/:id', asyncHandler(ctrl.getManipulation));
 
-router.post('/',   requireMinRole('technicien'), validate(schema.createManipulation), asyncHandler(ctrl.createManipulation));
-router.put('/:id', requireMinRole('technicien'), validate(schema.updateManipulation), asyncHandler(ctrl.updateManipulation));
-router.delete('/:id', requireRole('admin'),      asyncHandler(ctrl.deleteManipulation));
+router.post('/',   requirePermission('labo.saisir'), validate(schema.createManipulation), asyncHandler(ctrl.createManipulation));
+router.put('/:id', requirePermission('labo.saisir'), validate(schema.updateManipulation), asyncHandler(ctrl.updateManipulation));
+router.delete('/:id', requirePermission('donnees.supprimer'),      asyncHandler(ctrl.deleteManipulation));
 
 // ── Validation ────────────────────────────────────────────────
 // /valider n'a pas de corps à valider ; /invalider utilise le schéma
 // "validerManipulation" (motifInvalidation) — voir note dans labo.schema.js.
-router.post('/:id/valider',   requireMinRole('chercheur'), asyncHandler(ctrl.validerManipulation));
-router.post('/:id/invalider', requireMinRole('chercheur'), validate(schema.validerManipulation), asyncHandler(ctrl.invaliderManipulation));
+router.post('/:id/valider',   requirePermission('labo.valider'), asyncHandler(ctrl.validerManipulation));
+router.post('/:id/invalider', requirePermission('labo.valider'), validate(schema.validerManipulation), asyncHandler(ctrl.invaliderManipulation));
 
 // ── Uploads ───────────────────────────────────────────────────
-router.post('/:id/upload/gel',     requireMinRole('technicien'), uploadImage,   (req, res, next) => { req.params.subtype = 'gel';   next(); }, asyncHandler(ctrl.uploadImage));
-router.post('/:id/upload/micro',   requireMinRole('technicien'), uploadImage,   (req, res, next) => { req.params.subtype = 'micro'; next(); }, asyncHandler(ctrl.uploadImage));
-router.post('/:id/upload/fichier', requireMinRole('technicien'), uploadFichier, asyncHandler(ctrl.uploadFichierRaw));
+router.post('/:id/upload/gel',     requirePermission('labo.saisir'), uploadImage,   (req, res, next) => { req.params.subtype = 'gel';   next(); }, asyncHandler(ctrl.uploadImage));
+router.post('/:id/upload/micro',   requirePermission('labo.saisir'), uploadImage,   (req, res, next) => { req.params.subtype = 'micro'; next(); }, asyncHandler(ctrl.uploadImage));
+router.post('/:id/upload/fichier', requirePermission('labo.saisir'), uploadFichier, asyncHandler(ctrl.uploadFichierRaw));
 
 module.exports = router;

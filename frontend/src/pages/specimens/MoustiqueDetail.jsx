@@ -8,7 +8,7 @@ import {
 import api from '../../api/axios';
 import { Card, Badge, Button, PageHeader, Spinner, Breadcrumb, DatePicker } from '../../components/ui';
 import SpecimenIcon from '../../components/SpecimenIcon';
-import useAuthStore from '../../store/authStore';
+import { usePeut } from '../../hooks/usePeut';
 import { toast } from '../../lib/toast';
 import { dialog } from '../../lib/dialog';
 import { STADE_OPTIONS_MOUSTIQUE, formatStade } from '../../utils/stade';
@@ -27,8 +27,9 @@ export default function MoustiqueDetail() {
   const SEXE_LABEL = { M: t('sexe.M'), F: t('sexe.F'), inconnu: t('sexe.inconnu') };
   const { id } = useParams();
   const navigate = useNavigate();
-  const { user } = useAuthStore();
-  const isAdmin = user?.role === 'admin';
+  const peut = usePeut();
+  const peutSupprimer = peut('donnees.supprimer');
+  const peutModifier  = peut('specimens.saisir');
 
   const [specimen,   setSpecimen]   = useState(null);
   const [solutions,  setSolutions]  = useState([]);
@@ -303,6 +304,7 @@ export default function MoustiqueDetail() {
         <aside className="space-y-3 xl:sticky xl:top-4 self-start">
 
           {/* Actions */}
+          {(peutModifier || peutSupprimer) && (
           <Card padding="sm" level="secondary">
             <p className="text-2xs font-semibold text-fg-subtle uppercase tracking-wider mb-2.5">{t('specimenDetail.actions')}</p>
             <div className="space-y-2">
@@ -315,9 +317,11 @@ export default function MoustiqueDetail() {
                 </>
               ) : (
                 <>
-                  <Button variant="outline" className="w-full justify-center" icon={Pencil}
-                    onClick={startEdit}>{t('common.edit')}</Button>
-                  {isAdmin && (
+                  {peutModifier && (
+                    <Button variant="outline" className="w-full justify-center" icon={Pencil}
+                      onClick={startEdit}>{t('common.edit')}</Button>
+                  )}
+                  {peutSupprimer && (
                     <Button variant="danger" className="w-full justify-center" icon={Trash2}
                       loading={deleting} onClick={handleDelete}>{t('common.delete')}</Button>
                   )}
@@ -325,6 +329,7 @@ export default function MoustiqueDetail() {
               )}
             </div>
           </Card>
+          )}
 
           {/* ID terrain */}
           {m.idTerrain && (

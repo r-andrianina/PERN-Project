@@ -13,7 +13,7 @@ import AgentMultiSelect from '../../components/AgentMultiSelect';
 import ChefMissionSelect from '../../components/personnel/ChefMissionSelect';
 import usePersonnel from '../../components/personnel/usePersonnel';
 import MethodeFieldsForm from '../../components/MethodeFieldsForm';
-import useAuthStore from '../../store/authStore';
+import { usePeut } from '../../hooks/usePeut';
 import { useApiQuery } from '../../hooks';
 import { useT, interpolate } from '../../lib/i18n';
 import { dateNuitPiegeFormatee } from '../../utils/methodeLabel';
@@ -40,8 +40,6 @@ const TYPE_PLURAL = {
   puce:      'dashboard.puces',
 };
 
-const ROLES = { admin: 5, superviseur: 4, chercheur: 3, technicien: 2, lecteur: 1 };
-const isMin = (r, m) => (ROLES[r] || 0) >= ROLES[m];
 
 function MiniBar({ value, max, colorClass = 'bg-primary' }) {
   const pct = max > 0 ? Math.round((value / max) * 100) : 0;
@@ -477,8 +475,9 @@ function MethodeBulkModal({ localite, onClose, onGenerated }) {
 export default function MissionDetail() {
   const t = useT();
   const { id } = useParams();
-  const { user } = useAuthStore();
-  const canEdit = isMin(user?.role, 'chercheur');
+  const peut = usePeut();
+  const canEdit   = peut('terrain.gerer');    // mission, localités
+  const canSaisir = peut('specimens.saisir'); // méthodes de collecte
 
   const [mission,       setMission]       = useState(null);
   const [loadError,     setLoadError]     = useState(null);
@@ -738,7 +737,7 @@ export default function MissionDetail() {
                         <p className="text-2xs font-semibold text-fg-subtle uppercase tracking-wider flex items-center gap-1">
                           <Beaker size={10} /> {t('missionDetail.methods')} ({l.methodes?.length ?? 0})
                         </p>
-                        {canEdit && (
+                        {canSaisir && (
                           <div className="flex items-center gap-2">
                             <button
                               onClick={() => setBulkModal({ localite: l })}
@@ -799,7 +798,7 @@ export default function MissionDetail() {
                                       {specimensTotal}
                                     </span>
                                   )}
-                                  {canEdit && (
+                                  {canSaisir && (
                                     <button
                                       onClick={() => setMethodeModal({ localite: l, methode: m })}
                                       className="p-1 text-fg-subtle hover:text-primary hover:bg-primary/10 rounded opacity-0 group-hover/m:opacity-100 transition-opacity"

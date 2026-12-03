@@ -14,6 +14,7 @@ import { toast } from '../../lib/toast';
 import { dialog } from '../../lib/dialog';
 import { useT } from '../../lib/i18n';
 import { getTypeConfig as getTypeConfigBase, getStatutConfig } from '../../utils/laboConfig';
+import { usePeut } from '../../hooks/usePeut';
 // Libelles plus explicites que ceux du tableau : cette page a la place de les
 // afficher en entier. Le reste (icone, couleur, fond) vient de la table commune.
 const SURCHARGES_LIBELLES = {
@@ -359,8 +360,9 @@ export default function ManipulationDetail() {
   const t = useT();
   const { id }      = useParams();
   const { user }    = useAuthStore();
+  const peut = usePeut();
   const isAdmin     = user?.role === 'admin';
-  const isChercheur = ['admin', 'superviseur', 'chercheur'].includes(user?.role);
+  const isChercheur = peut('labo.valider');
 
   const { data, loading, refetch } = useApiQuery(`/labo/${id}`);
   const manip = data?.manipulation;

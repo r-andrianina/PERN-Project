@@ -6,11 +6,10 @@ import { toast } from '../../lib/toast';
 import { dialog } from '../../lib/dialog';
 import FormField from '../../components/FormField';
 import useAuthStore from '../../store/authStore';
+import { peut } from '../../lib/roles';
 import { Card, Badge, Button, PageHeader, Spinner, DataTable, Pagination, Select } from '../../components/ui';
 import { useT, interpolate } from '../../lib/i18n';
 
-const ROLES = { admin: 5, superviseur: 4, chercheur: 3, technicien: 2, lecteur: 1 };
-const isMin = (r, m) => (ROLES[r] || 0) >= ROLES[m];
 
 export default function ReferentielSimplePage({ config }) {
   const t = useT();
@@ -18,8 +17,8 @@ export default function ReferentielSimplePage({ config }) {
   // du personnel), rendus à côté de « Nouveau » ; reçoit `refresh`.
   const { endpoint, label, labelPluriel, fields, listColumns, headerActions } = config;
   const { user } = useAuthStore();
-  const canEdit   = isMin(user?.role, 'chercheur');
-  const canDelete = user?.role === 'admin';
+  const canEdit   = peut(user?.role, 'dictionnaire.gerer');
+  const canDelete = peut(user?.role, 'donnees.supprimer');
 
   const [items,       setItems]   = useState([]);
   const [filterSearch, setFs]     = useState('');

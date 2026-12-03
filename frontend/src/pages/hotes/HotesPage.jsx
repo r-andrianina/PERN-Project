@@ -2,15 +2,13 @@ import { useState, useEffect, useMemo, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { PawPrint, Plus, Search, X, MapPin, Trash2 } from 'lucide-react';
 import api from '../../api/axios';
-import useAuthStore from '../../store/authStore';
 import { toast } from '../../lib/toast';
 import { dialog } from '../../lib/dialog';
 import { Card, Badge, Button, EmptyState, PageHeader, Spinner, Pagination, DataTable } from '../../components/ui';
 import { useApiQuery } from '../../hooks';
 import { useT, interpolate } from '../../lib/i18n';
+import { usePeut } from '../../hooks/usePeut';
 
-const ROLES = { admin: 5, superviseur: 4, chercheur: 3, technicien: 2, lecteur: 1 };
-const isMin = (r, m) => (ROLES[r] || 0) >= ROLES[m];
 
 const SEXE_TONE  = { M: 'info', F: 'danger', inconnu: 'default' };
 
@@ -20,8 +18,8 @@ const taxoLabel = (tx) =>
 export default function HotesPage() {
   const t = useT();
   const navigate   = useNavigate();
-  const { user }   = useAuthStore();
-  const canDelete  = isMin(user?.role, 'chercheur');
+  const peut = usePeut();
+  const canDelete  = peut('donnees.supprimer');
 
   const [search, setSearch] = useState('');
   const [page,   setPage]   = useState(1);
@@ -196,13 +194,13 @@ export default function HotesPage() {
         icon={PawPrint} iconTone="warning"
         title={t('hotesPage.title')}
         subtitle={interpolate(t('hotesPage.subtitle'), { n: hotes.length })}
-        actions={<Button icon={Plus} onClick={() => navigate('/hotes/nouveau')}>{t('hotesPage.newHote')}</Button>}
+        actions={peut('specimens.saisir') && <Button icon={Plus} onClick={() => navigate('/hotes/nouveau')}>{t('hotesPage.newHote')}</Button>}
       />
 
       {isLoading ? <Spinner.Block /> : hotes.length === 0 ? (
         <EmptyState
           icon={PawPrint} title={t('hotesPage.noneYet')}
-          action={{ label: t('hotesPage.addFirst'), icon: Plus, onClick: () => navigate('/hotes/nouveau') }}
+          action={peut('specimens.saisir') ? { label: t('hotesPage.addFirst'), icon: Plus, onClick: () => navigate('/hotes/nouveau') } : undefined}
         />
       ) : (
         <Card padding="none" className="overflow-hidden">
