@@ -72,7 +72,9 @@ const syncContacts = async (tx, localiteId, contacts) => {
   }
 };
 
-const list = async ({ missionId, region, search } = {}, user) => {
+const { filtrerMissions, filtrerLocalites, filtrerMethodes } = require('../utils/methodesParSpecimen');
+
+const list = async ({ missionId, region, search, pourSpecimen } = {}, user) => {
   const where = {};
   if (missionId) where.missionId = parseInt(missionId);
   if (region)    where.region    = { contains: region, mode: 'insensitive' };
@@ -88,6 +90,7 @@ const list = async ({ missionId, region, search } = {}, user) => {
     const ids = await getAccessibleProjetIds(user.id, user.role);
     Object.assign(where, projetScopeWhere(['mission'], ids));
   }
+  filtrerLocalites(where, pourSpecimen);
   return prisma.localite.findMany({ where, include: INCLUDE_LIST, orderBy: { createdAt: 'desc' } });
 };
 

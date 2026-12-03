@@ -412,6 +412,8 @@ const search = async (req, res) => {
       parite:       s.parite,
       repasSang:    s.repasSang,
       gorge:        s.gorge,
+      // Tiques : site de fixation sur l'hôte (tête, oreille…).
+      partieCorpsHote: s.partieCorpsHote ?? null,
       dateCollecte: s.dateCollecte,
       notes:        s.notes,
       position:     s.position,
@@ -495,6 +497,10 @@ const exportExcel = async (req, res) => {
     { header: 'Méthode',      key: 'methode',    width: 14 },
     { header: 'Type de méthode', key: 'typeMethode', width: 22 },
     { header: 'Hôte',         key: 'hote',       width: 22 },
+    // Identifiant de l'animal : sans lui, deux tiques prélevées sur deux rats
+    // différents d'une même nuit étaient indiscernables dans le fichier.
+    { header: 'ID hôte',      key: 'hoteId',     width: 14 },
+    { header: 'Partie corps hôte', key: 'partieCorpsHote', width: 18 },
     { header: 'Solution',     key: 'solution',   width: 14 },
     { header: 'Container',    key: 'container',  width: 18 },
     { header: 'Position',     key: 'pos',        width: 12 },
@@ -565,6 +571,8 @@ const exportExcel = async (req, res) => {
         : (s.methode?.typeMethode?.code ?? ''),
       typeMethode: s.methode?.typeMethode?.nom ?? '',
       hote:      s.hote?.taxonomieHote?.nom ?? '',
+      hoteId:    s.hote?.idTerrain ?? '',
+      partieCorpsHote: s.partieCorpsHote ?? '',
       solution:  s.solution?.nom ?? '',
       container: s.container?.code ?? '',
       pos:       s.position ?? '',

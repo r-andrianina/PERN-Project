@@ -11,6 +11,7 @@ import { createContext } from 'react';
 // être explicite. Elle correspond aux émissions du serveur — `init` est écrit
 // par notifications.controller.js à l'ouverture du flux, les quatre autres
 // passent par sseManager.broadcast()/sendToUser().
-export const EVENEMENTS = ['init', 'new_activity', 'presence_update', 'permissions_changed', 'account_updated'];
+// `reinit_demandee` (2026-12-02) n'est envoyé qu'aux admins : demande « mot de passe oublié ».
+export const EVENEMENTS = ['init', 'new_activity', 'presence_update', 'permissions_changed', 'account_updated', 'reinit_demandee'];
 
 export const SseContext = createContext(null);

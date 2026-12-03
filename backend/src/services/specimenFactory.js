@@ -25,7 +25,7 @@ const prisma   = require('../config/prisma');
 const AppError = require('../utils/AppError');
 const { generateIdTerrain, generateMany, isIdTerrainUnique } = require('../utils/idTerrain');
 const { validatePlacement, nextAvailablePositions } = require('../utils/container');
-const { countSpecimenRefs } = require('../utils/specimenRefs');
+const { countSpecimenRefs, findReferencedSpecimenIds } = require('../utils/specimenRefs');
 const { getAccessibleProjetIds, canBypass, projetScopeWhere, assertProjetAccessible } = require('../utils/access');
 
 /**
@@ -41,6 +41,7 @@ const { getAccessibleProjetIds, canBypass, projetScopeWhere, assertProjetAccessi
  * @param {boolean}  config.hasHoteId            le modèle a-t-il un champ hoteId ?
  * @param {boolean}  config.hasTypeSpecimen      le modèle a-t-il un typeSpecimenId (référentiel autres-spécimens) ?
  * @param {string[]|null} config.splitContainerTypes  types de container autorisant le mode split (null = tous)
+ * @param {string[]|null} [config.containerTypes]    types de container où ce spécimen peut être rangé (absent = tous)
  * @param {string[]} config.extraFields          champs spécifiques au type, copiés tels quels entre
  *   req.body et les data Prisma (create/update/split) — ex: ['repasSang','organePreleve','parite']
  * @param {function} config.deleteBlockedMessage (refs: {total,...}) => message d'erreur 409 exact
@@ -51,17 +52,19 @@ function createSpecimenService(config) {
   const {
     model, entityLabel, labelLower, refsKey, includeBase, searchClauses,
     taxonomieRequired, taxoType, hasHoteId, hasTypeSpecimen,
-    splitContainerTypes, extraFields, deleteBlockedMessage,
+    splitContainerTypes, extraFields, deleteBlockedMessage, containerTypes = null,
   } = config;
 
   const db = () => prisma[model];
 
-  const buildWhere = ({ methodeId, missionId, taxonomieId, typeSpecimenId, sexe, search }) => {
+  const buildWhere = ({ methodeId, missionId, taxonomieId, typeSpecimenId, hoteId, sexe, search }) => {
     const where = {};
     if (methodeId)                         where.methodeId      = parseInt(methodeId);
     if (taxonomieId)                       where.taxonomieId    = parseInt(taxonomieId);
     if (hasTypeSpecimen && typeSpecimenId) where.typeSpecimenId = parseInt(typeSpecimenId);
     if (sexe)                              where.sexe           = sexe;
+    // Fiche d'un hôte : ses tiques / puces (2026-12-02).
+    if (hasHoteId && hoteId)               where.hoteId         = parseInt(hoteId);
     if (missionId)                         where.methode        = { localite: { missionId: parseInt(missionId) } };
     if (search) where.OR = searchClauses(search);
     return where;
@@ -126,6 +129,29 @@ function createSpecimenService(config) {
     return fields;
   };
 
+  // Un hôte n'est rattachable qu'à un spécimen de SA méthode (2026-12-02).
+  // Rien ne le vérifiait : une tique de Menabe pouvait être posée sur un zébu
+  // de Vatovavy, voire d'un projet inaccessible à l'utilisateur. La même méthode
+  // implique le même projet, le cloisonnement suit donc.
+  const assertHoteDeLaMethode = async (hoteId, methodeId) => {
+    if (!hasHoteId || !hoteId) return;
+    const hote = await prisma.hote.findUnique({ where: { id: parseInt(hoteId) }, select: { methodeId: true } });
+    if (!hote) throw AppError.notFound('Hôte introuvable');
+    if (hote.methodeId !== parseInt(methodeId)) {
+      throw AppError.badRequest('Cet hôte a été capturé lors d\'une autre collecte : choisissez un hôte de la même méthode.');
+    }
+  };
+
+  // Rangement autorisé (2026-12-02) : les tiques ne vont qu'en boîte de tubes,
+  // jamais en plaque de 96 puits.
+  const assertTypeContainer = (container) => {
+    if (containerTypes && !containerTypes.includes(container.type)) {
+      throw AppError.badRequest(
+        `Un(e) ${labelLower} se range en ${containerTypes.map((t) => (t === 'BOITE' ? 'boîte de tubes' : 'plaque')).join(' ou ')}, pas en ${container.type === 'PLAQUE' ? 'plaque' : 'boîte'}.`,
+      );
+    }
+  };
+
   const create = async (body, user) => {
     const { methodeId, taxonomieId, typeSpecimenId, idTerrain, nombre, containerId, position, dateCollecte, notes, insertMode } = body;
 
@@ -145,6 +171,7 @@ function createSpecimenService(config) {
     // que leur methode, dont 10 avec un an d'ecart qu'aucun controle n'a vus.
     // Repli sur la valeur transmise uniquement si la methode n'a pas de releve.
     const dateNuit = methode.dateReleve ?? (dateCollecte ? new Date(dateCollecte) : null);
+    await assertHoteDeLaMethode(body.hoteId, methodeId);
 
     if (taxonomieId) {
       const taxo = await prisma.taxonomieSpecimen.findUnique({ where: { id: parseInt(taxonomieId) } });
@@ -167,6 +194,7 @@ function createSpecimenService(config) {
     if (cId) {
       container = await prisma.container.findUnique({ where: { id: cId } });
       if (!container) throw AppError.notFound('Container introuvable');
+      assertTypeContainer(container);
     }
 
     const splitAllowed = cId && insertMode === 'split' && nbInt > 1
@@ -277,6 +305,12 @@ function createSpecimenService(config) {
       select: { dateReleve: true, localite: { select: { mission: { select: { projetId: true } } } } },
     });
     await assertMethodeAccessible(methode.localite.mission.projetId, user);
+    if (body.hoteId !== undefined) await assertHoteDeLaMethode(body.hoteId, before.methodeId);
+    if (containerId) {
+      const container = await prisma.container.findUnique({ where: { id: parseInt(containerId) }, select: { type: true } });
+      if (!container) throw AppError.notFound('Container introuvable');
+      assertTypeContainer(container);
+    }
 
     if (dateCollecte !== undefined && methode.dateReleve) {
       const demandee = dateCollecte ? new Date(dateCollecte) : null;
@@ -312,7 +346,34 @@ function createSpecimenService(config) {
     return { before };
   };
 
-  return { list, getById, create, update, remove, pickAuditFields };
+  // Suppression en masse (2026-12-03, tiques ; même contrat que
+  // DELETE /moustiques/bulk) : soit des ids, soit les filtres de la LISTE —
+  // c'est buildWhere qui les traduit, si bien que « tout ce qui correspond au
+  // filtre » désigne exactement les lignes affichées. Le cloisonnement projet
+  // s'applique comme pour la liste. Les spécimens référencés en labo / pool sont
+  // épargnés plutôt que de bloquer le lot (B6).
+  const removeMany = async ({ ids, filters } = {}, user) => {
+    let where;
+    if (Array.isArray(ids) && ids.length) {
+      where = { id: { in: ids.map(Number).filter(Number.isInteger) } };
+    } else if (filters && typeof filters === 'object') {
+      where = buildWhere(filters);
+      if (Object.keys(where).length === 0) {
+        throw AppError.badRequest('Au moins un filtre est requis pour éviter une suppression totale accidentelle');
+      }
+    } else {
+      throw AppError.badRequest('ids ou filters est requis');
+    }
+    where = await applyProjectScope(where, user);
+
+    const trouves   = (await db().findMany({ where, select: { id: true } })).map((r) => r.id);
+    const references = await findReferencedSpecimenIds(refsKey, trouves);
+    const supprimables = trouves.filter((id) => !references.has(id));
+    const { count } = await db().deleteMany({ where: { id: { in: supprimables } } });
+    return { deleted: count, skipped: references.size, criteria: where };
+  };
+
+  return { list, getById, create, update, remove, removeMany, pickAuditFields };
 }
 
 module.exports = { createSpecimenService };

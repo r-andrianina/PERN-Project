@@ -1,5 +1,10 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, beforeEach } from 'vitest';
+import useLangStore from '../store/languageStore';
+
 import { formatStade, STADE_LABELS, STADE_OPTIONS_MOUSTIQUE, STADE_OPTIONS_TIQUE } from './stade';
+
+// Libellés traduits (2026-12-03) : les attentes ci-dessous sont en français.
+beforeEach(() => useLangStore.getState().setLang('fr'));
 
 describe('utils/stade', () => {
   it('formatStade traduit chaque code connu', () => {
@@ -31,5 +36,13 @@ describe('utils/stade', () => {
     const values = STADE_OPTIONS_TIQUE.map((o) => o.value);
     expect(values).not.toContain('E');
     expect(values).toEqual(['A', 'N', 'L']);
+  });
+});
+
+describe('utils/stade — anglais', () => {
+  it('suit la langue de l’interface', () => {
+    useLangStore.getState().setLang('en');
+    expect(formatStade('L')).toBe('Larva');
+    expect(STADE_OPTIONS_TIQUE.map((o) => o.label)).toEqual(['Adult', 'Nymph', 'Larva']);
   });
 });

@@ -7,11 +7,14 @@ const sseManager = require('../utils/sseManager');
 const { logAudit, ACTIONS } = require('../utils/audit');
 const { invalidateSpecimenCache, invalidateUserStatus } = require('../middlewares/auth.middleware');
 const { ROLE_ORDER } = require('../config/rbac');
+const crypto     = require('crypto');
+const { creerLien } = require('./motDePasse.controller');
 
 const USER_SELECT = {
   id: true, nom: true, prenom: true, email: true,
   role: true, actif: true, createdAt: true,
   specimensAutorises: true,
+  reinitDemandeeAt: true,
 };
 
 // Signe un JWT (8 h) à partir d'un enregistrement utilisateur. Factorisé pour
@@ -181,7 +184,7 @@ const refresh = async (req, res) => {
   if (!user || !user.actif) {
     return res.status(401).json({ error: 'Compte désactivé ou introuvable — veuillez vous reconnecter.' });
   }
-  const { actif: _actif, createdAt: _createdAt, ...profil } = user;
+  const { actif: _actif, createdAt: _createdAt, reinitDemandeeAt: _demande, ...profil } = user;
   return res.json({ token: signToken(user), user: profil });
 };
 
@@ -293,13 +296,28 @@ const createUser = async (req, res) => {
   const existing = await prisma.user.findUnique({ where: { email } });
   if (existing) return res.status(409).json({ error: 'Cet email est déjà utilisé' });
 
-  const passwordHash = await bcrypt.hash(password, 10);
-  const user = await prisma.user.create({
-    data: { nom, prenom, email, passwordHash, role, actif, specimensAutorises },
-    select: USER_SELECT,
+  // Sans mot de passe (cas de l'écran d'administration depuis le 2026-12-02),
+  // le compte reçoit un hachage aléatoire que personne ne connaît, et un lien
+  // d'activation où la personne choisit le sien. L'admin n'invente plus de
+  // mot de passe qu'il devrait transmettre en clair.
+  // Un compte créé INACTIF ne reçoit pas de lien : un lien n'est utilisable
+  // que sur un compte actif. L'admin le générera après l'avoir activé.
+  const avecLien = !password && actif;
+  const passwordHash = await bcrypt.hash(password || crypto.randomBytes(32).toString('hex'), 10);
+
+  const { user, lien } = await prisma.$transaction(async (tx) => {
+    const cree = await tx.user.create({
+      data: { nom, prenom, email, passwordHash, role, actif, specimensAutorises },
+      select: USER_SELECT,
+    });
+    const l = avecLien
+      ? await creerLien(tx, { userId: cree.id, motif: 'activation', createdById: req.user.id })
+      : null;
+    return { user: cree, lien: l };
   });
-  await logAudit({ req, action: ACTIONS.CREATE, entity: 'User', entityId: user.id, newValues: { nom: user.nom, prenom: user.prenom, email: user.email, role: user.role } });
-  return res.status(201).json({ message: 'Utilisateur créé avec succès', user });
+
+  await logAudit({ req, action: ACTIONS.CREATE, entity: 'User', entityId: user.id, newValues: { nom: user.nom, prenom: user.prenom, email: user.email, role: user.role, lienActivation: avecLien } });
+  return res.status(201).json({ message: 'Utilisateur créé avec succès', user, lien });
 };
 
 // =============================================================
@@ -430,37 +448,6 @@ const deleteUser = async (req, res) => {
   return res.json({ message: 'Utilisateur supprimé' });
 };
 
-// =============================================================
-//  RESET PASSWORD
-// =============================================================
-
-const resetPassword = async (req, res) => {
-  const id = parseInt(req.params.id);
-  const { password } = req.body; // longueur ≥8 validée par Zod
-
-  const before = await prisma.user.findUnique({
-    where: { id }, select: { nom: true, prenom: true, email: true, role: true },
-  });
-  if (!before) return res.status(404).json({ error: 'Utilisateur introuvable' });
-
-  const passwordHash = await bcrypt.hash(password, 10);
-  // passwordChangedAt coupe les sessions actives de la cible (les JWT émis
-  // avant ce reset sont refusés par enforceAccountActive) — sécurité clé
-  // quand un compte est réinitialisé parce qu'il est potentiellement compromis.
-  await prisma.user.update({ where: { id }, data: { passwordHash, passwordChangedAt: new Date() } });
-  invalidateUserStatus(id); // révocation immédiate sans attendre l'expiration du cache statut (30 s)
-
-  // Traçabilité : une réinitialisation de mot de passe par un admin est une
-  // action sensible — on l'historise comme les autres opérations sur User
-  // (jamais le mot de passe lui-même, seulement un marqueur).
-  await logAudit({
-    req, action: ACTIONS.UPDATE, entity: 'User', entityId: id,
-    oldValues: { nom: before.nom, prenom: before.prenom, email: before.email, role: before.role },
-    newValues: { passwordReset: true },
-  });
-
-  return res.json({ message: 'Mot de passe réinitialisé' });
-};
 
 // =============================================================
 //  CHANGE PASSWORD (self-service) — utilisateur déjà authentifié
@@ -532,9 +519,9 @@ const kickUser = async (req, res) => {
 };
 
 module.exports = {
-  register, login, me, refresh,
+  register, login, me, refresh, signToken,
   listUsers, createUser, updateUser,
   activateUser, updateSpecimenAccess,
-  deleteUser, resetPassword, changePassword,
+  deleteUser, changePassword,
   getPresence, kickUser,
 };

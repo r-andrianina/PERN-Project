@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { Outlet, NavLink, useNavigate } from 'react-router-dom';
 import api from '../../api/axios';
 import {
-  LayoutDashboard, FolderOpen, MapPin, BookOpen, PawPrint, Users, Upload,
+  LayoutDashboard, FolderOpen, MapPin, BookOpen, PawPrint, Upload,
   Menu, X, LogOut, Map, Radio, Microscope, KeyRound, Search,
 } from 'lucide-react';
 import useAuthStore from '../../store/authStore';
@@ -14,6 +14,7 @@ import NotificationBell from '../NotificationBell';
 import { SseProvider } from '../../lib/sse';
 import ConnectionBanner from '../ConnectionBanner';
 import SessionExpiration from '../SessionExpiration';
+import NavUtilisateurs from './NavUtilisateurs';
 import ChangePasswordModal from '../ChangePasswordModal';
 import Footer from './Footer';
 import Clock from './Clock';
@@ -205,8 +206,7 @@ export default function MainLayout() {
           {peut(user?.role, 'administration') && (
             <>
               <NavSection>{t('nav.admin')}</NavSection>
-              <NavItem to="/utilisateurs" label={t('nav.utilisateurs')} icon={Users}
-                iconColorIdle="text-role-admin" onClick={closeSidebar} />
+              <NavUtilisateurs onClick={closeSidebar} />
               <NavItem to="/admin/presence" label={t('nav.presence')} icon={Radio}
                 iconColorIdle="text-success" onClick={closeSidebar} />
             </>

@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import {
   PawPrint, Stethoscope, FileText, Bug,
-  Pencil, Trash2, Save, X, MapPin, Beaker,
+  Pencil, Trash2, Save, X, MapPin, Beaker, Plus,
 } from 'lucide-react';
 import api from '../../api/axios';
 import { Card, Badge, Button, PageHeader, Spinner, Select, Breadcrumb } from '../../components/ui';
@@ -11,6 +11,10 @@ import { toast } from '../../lib/toast';
 import { dialog } from '../../lib/dialog';
 import { taxoLabel as _taxoLabel } from '../../utils/taxoLabel';
 import { useT, interpolate } from '../../lib/i18n';
+import { libellePartieCorps } from '../../utils/tique';
+import SpecimenIcon from '../../components/SpecimenIcon';
+import { formatStade } from '../../utils/stade';
+import { formatGorgementTique } from '../../utils/gorgement';
 
 
 const SEXE_TONE  = { M: 'info', F: 'danger', inconnu: 'default' };
@@ -77,6 +81,7 @@ export default function HoteDetail() {
   const [saving,     setSaving]     = useState(false);
   const [deleting,   setDeleting]   = useState(false);
   const [editForm,   setEditForm]   = useState({});
+  const [tiques,     setTiques]     = useState(null);
 
   useEffect(() => {
     Promise.all([
@@ -90,6 +95,13 @@ export default function HoteDetail() {
       .catch(() => setLoadError(t('hoteDetail.loadError')))
       .finally(() => setLoading(false));
   }, [id, t]);
+
+  // Tiques prélevées sur cet hôte : la fiche n'en donnait que le nombre.
+  useEffect(() => {
+    api.get('/tiques', { params: { hoteId: id, limit: 200 } })
+      .then((r) => setTiques(r.data.items ?? r.data.tiques ?? []))
+      .catch(() => setTiques([]));
+  }, [id]);
 
   const startEdit = () => {
     const h = hote;
@@ -251,6 +263,45 @@ export default function HoteDetail() {
                 {h.age       && <Field label={t('hoteDetail.age')}>{h.age}</Field>}
                 {h.etatSante && <Field label={t('hoteDetail.etatSante')}>{h.etatSante}</Field>}
               </div>
+            )}
+          </Card>
+
+          {/* Tiques prélevées */}
+          <Card>
+            <div className="flex items-center justify-between gap-2 mb-4 pb-3 border-b border-border">
+              <div className="flex items-center gap-2">
+                <SpecimenIcon type="tique" size={15} />
+                <h2 className="text-sm font-semibold text-fg">
+                  {interpolate(t('hoteDetail.tiquesPrelevees'), { n: h._count?.tiques || 0 })}
+                </h2>
+              </div>
+              {canEdit && (
+                <Link to={`/specimens/tiques/nouveau?methodeId=${h.methodeId}&hoteId=${h.id}`} className="btn-secondary text-xs">
+                  <Plus size={13} /> {t('hoteDetail.ajouterTique')}
+                </Link>
+              )}
+            </div>
+            {tiques === null ? (
+              <Spinner.Block height="h-16" />
+            ) : tiques.length === 0 ? (
+              <p className="text-xs text-fg-subtle italic">{t('hoteDetail.aucuneTique')}</p>
+            ) : (
+              <ul className="divide-y divide-border -my-1.5">
+                {tiques.map((tq) => (
+                  <li key={tq.id} className="py-1.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs">
+                    <Link to={`/specimens/tiques/${tq.id}`} className="font-mono text-primary hover:underline min-w-[5rem]">
+                      {tq.idTerrain ?? `#${tq.id}`}
+                    </Link>
+                    <span className="italic text-fg">{taxoLabel(tq.taxonomie)}</span>
+                    <span className="text-fg-muted">
+                      {[tq.stade && formatStade(tq.stade), tq.sexe !== 'inconnu' && SEXE_LABEL[tq.sexe], tq.nombre > 1 && `× ${tq.nombre}`]
+                        .filter(Boolean).join(' · ')}
+                    </span>
+                    {['G', 'PG'].includes(tq.gorge) && <Badge size="xs" tone="danger">{formatGorgementTique(tq.gorge)}</Badge>}
+                    {tq.partieCorpsHote && <span className="text-fg-subtle">{libellePartieCorps(t, tq.partieCorpsHote)}</span>}
+                  </li>
+                ))}
+              </ul>
             )}
           </Card>
 

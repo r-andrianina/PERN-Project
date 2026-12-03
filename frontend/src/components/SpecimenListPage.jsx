@@ -8,12 +8,10 @@
 // Le dépôt avait déjà ce motif pour les référentiels (_referentielFactory.js /
 // ReferentielSimplePage.jsx) ; les pages spécimens ne l'avaient jamais adopté.
 //
-// Hors périmètre volontairement : MoustiquesPage. Elle porte une suppression en
-// masse réservée aux admins (~120 lignes : sélection, « tout ce qui correspond
-// au filtre », dialogues de confirmation, colonne de cases à cocher). Ce n'est
-// pas de la répétition, c'est une fonctionnalité — la plier ici en option
-// rendrait la coque plus difficile à lire que les deux pages qu'elle remplace.
-// Elle pourra adopter cette coque en passant son bloc en slot, revu à part.
+// Hors périmètre volontairement : MoustiquesPage, qui garde sa propre
+// suppression en masse. Depuis le 2026-12-03, la même fonctionnalité vit dans
+// hooks/useSuppressionGroupee.jsx et s'active ici par `suppressionGroupee`
+// (tiques) ; MoustiquesPage pourra l'adopter à son tour.
 // AutresSpecimensPage est aussi à part : 176 lignes, d'une autre forme.
 
 import { useState, useEffect, useMemo } from 'react';
@@ -26,6 +24,7 @@ import SpecimenIcon from './SpecimenIcon';
 import { useT, interpolate } from '../lib/i18n';
 import { sortRows } from '../utils/specimenSort';
 import { usePeut } from '../hooks/usePeut';
+import { useSuppressionGroupee } from '../hooks/useSuppressionGroupee';
 
 
 /**
@@ -35,12 +34,14 @@ import { usePeut } from '../hooks/usePeut';
  * @param {string}   videCle    clé i18n de l'état « aucun spécimen »
  * @param {Function} colonnes   (t) => tableau de colonnes DataTable
  * @param {string}   largeurMin largeur minimale du tableau avant défilement
+ * @param {boolean}  suppressionGroupee  cases à cocher + suppression en masse
+ *   pour l'administrateur (l'API doit exposer DELETE /<pluriel>/bulk)
  *
  * Les clés i18n sont passées explicitement, et non fabriquées par concaténation
  * depuis `pluriel` : une clé construite à la volée ne se retrouve plus par une
  * recherche texte, ce qui casse l'audit des traductions.
  */
-export default function SpecimenListPage({ type, pluriel, titreCle, videCle, colonnes, largeurMin }) {
+export default function SpecimenListPage({ type, pluriel, titreCle, videCle, colonnes, largeurMin, suppressionGroupee = false }) {
   const t        = useT();
   const navigate = useNavigate();
   const peut = usePeut();
@@ -51,6 +52,7 @@ export default function SpecimenListPage({ type, pluriel, titreCle, videCle, col
   const [limit,     setLimit]     = useState(50);
   const [sort,      setSort]      = useState(null);
   const [exporting, setExporting] = useState(false);
+  const [rechargement, setRechargement] = useState(0);
 
   const routeListe = `/specimens/${pluriel}`;
 
@@ -67,14 +69,19 @@ export default function SpecimenListPage({ type, pluriel, titreCle, videCle, col
 
   const { data, loading } = useApiQuery(`/${pluriel}`, {
     params: { page, limit, search: debounced || undefined },
-    deps: [page, limit, debounced],
+    deps: [page, limit, debounced, rechargement],
   });
 
   const total = data?.total ?? 0;
   const pages = data?.pages ?? 1;
 
   const rows    = useMemo(() => sortRows(data?.[pluriel] ?? [], sort, t('common.locale')), [data, sort, t, pluriel]);
-  const COLUMNS = useMemo(() => colonnes(t), [colonnes, t]);
+  const suppression = useSuppressionGroupee({
+    actif: suppressionGroupee && peut('donnees.supprimer'), // comme DELETE /<pluriel>/bulk
+    pluriel, rows, total, recherche: debounced,
+    apresSuppression: () => setRechargement((k) => k + 1),
+  });
+  const COLUMNS = suppression.avecCases(colonnes(t));
 
   return (
     <div className="space-y-5">
@@ -116,7 +123,8 @@ export default function SpecimenListPage({ type, pluriel, titreCle, videCle, col
         <Card padding="none" className="overflow-hidden">
 
           {/* Barre de recherche */}
-          <div className="px-4 py-3 border-b border-border flex items-center gap-3">
+          <div className="px-4 py-3 border-b border-border">
+          <div className="flex items-center gap-3">
             <div className="flex items-center gap-2.5 flex-1 border border-border-strong rounded-xl px-3.5 py-2 bg-surface-2 focus-within:bg-surface focus-within:border-primary transition-all">
               <Search size={14} className="text-fg-subtle flex-shrink-0" />
               <input
@@ -135,6 +143,8 @@ export default function SpecimenListPage({ type, pluriel, titreCle, videCle, col
             <span className="text-xs text-fg-subtle whitespace-nowrap font-medium">
               {interpolate(t('specimenList.resultsCount'), { n: total })}
             </span>
+          </div>
+          {suppression.barre}
           </div>
 
           <DataTable

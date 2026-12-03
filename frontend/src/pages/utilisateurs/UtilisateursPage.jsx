@@ -2,7 +2,7 @@ import { useEffect, useState, useMemo, useCallback } from 'react';
 import {
   Users, UserPlus, Search, X, Edit2, Trash2, KeyRound,
   ShieldCheck, ToggleLeft, ToggleRight, Loader2, Check,
-  Clock, UserCheck, Eye, EyeOff,
+  Clock, UserCheck,
 } from 'lucide-react';
 import api from '../../api/axios';
 import useAuthStore from '../../store/authStore';
@@ -11,6 +11,8 @@ import { dialog } from '../../lib/dialog';
 import { Card, DataTable, Pagination, Select } from '../../components/ui';
 import { useT, interpolate } from '../../lib/i18n';
 import { roleLabel, roleDescription, ROLE_COLORS, canBypass, getRolesAttribuables } from '../../lib/roles';
+import { useSse } from '../../lib/sseHooks';
+import LienMotDePasseModal from './LienMotDePasseModal';
 import MatriceDroits from '../../components/MatriceDroits';
 
 // ── Constantes ────────────────────────────────────────────────
@@ -126,9 +128,8 @@ function UserModal({ user, onClose, onSaved }) {
   const [form, setForm] = useState({
     nom: user?.nom ?? '', prenom: user?.prenom ?? '',
     email: user?.email ?? '', role: user?.role ?? 'lecteur',
-    actif: user?.actif ?? true, password: '',
+    actif: user?.actif ?? true,
   });
-  const [showPwd, setShowPwd] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error,   setError]   = useState(null);
   const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
@@ -136,9 +137,15 @@ function UserModal({ user, onClose, onSaved }) {
   const submit = async (e) => {
     e.preventDefault(); setError(null); setLoading(true);
     try {
-      if (isEdit) await api.put(`/auth/users/${user.id}`, { nom: form.nom, prenom: form.prenom, email: form.email, role: form.role });
-      else        await api.post('/auth/users', form);
-      onSaved();
+      if (isEdit) {
+        await api.put(`/auth/users/${user.id}`, { nom: form.nom, prenom: form.prenom, email: form.email, role: form.role });
+        onSaved();
+      } else {
+        // Sans mot de passe : le serveur renvoie un lien d'activation, que la
+        // page affiche aussitôt pour que l'admin le transmette.
+        const { data } = await api.post('/auth/users', form);
+        onSaved(data);
+      }
     } catch (err) { setError(err.response?.data?.error || t('utilisateursPage.errorGeneric')); }
     finally { setLoading(false); }
   };
@@ -199,16 +206,7 @@ function UserModal({ user, onClose, onSaved }) {
           </div>
           {!isEdit && (
             <>
-              <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-gray-600">{t('utilisateursPage.passwordLabel')} <span className="text-red-400">*</span></label>
-                <div className="relative">
-                  <input type={showPwd ? 'text' : 'password'} value={form.password} onChange={(e) => set('password', e.target.value)}
-                    required minLength={10} className={`${inputCls} pr-10`} placeholder={t('utilisateursPage.passwordPlaceholder')} />
-                  <button type="button" onClick={() => setShowPwd(!showPwd)} className="absolute right-3 top-1/2 -translate-y-1/2 text-fg-subtle">
-                    {showPwd ? <EyeOff size={15} /> : <Eye size={15} />}
-                  </button>
-                </div>
-              </div>
+              <p className="text-xs text-fg-subtle leading-relaxed">{t('lienMdp.creationHint')}</p>
               <div className="flex items-center gap-3 p-3 bg-surface-2 rounded-xl">
                 <button type="button" onClick={() => set('actif', !form.actif)}
                   className={`relative w-10 h-5 rounded-full transition-colors ${form.actif ? 'bg-primary-500' : 'bg-gray-300'}`}>
@@ -229,79 +227,6 @@ function UserModal({ user, onClose, onSaved }) {
             </button>
           </div>
         </form>
-      </div>
-    </div>
-  );
-}
-
-// ── Modal réinitialisation mot de passe ───────────────────────
-function ResetPasswordModal({ user, onClose }) {
-  const t = useT();
-  const [password, setPassword] = useState('');
-  const [showPwd,  setShowPwd]  = useState(false);
-  const [loading,  setLoading]  = useState(false);
-  const [done,     setDone]     = useState(false);
-  const [error,    setError]    = useState(null);
-
-  const submit = async (e) => {
-    e.preventDefault(); setError(null); setLoading(true);
-    try { await api.patch(`/auth/users/${user.id}/reset-password`, { password }); setDone(true); }
-    catch (err) { setError(err.response?.data?.error || t('utilisateursPage.errorGeneric')); }
-    finally { setLoading(false); }
-  };
-
-  return (
-    <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-start justify-center p-4 overflow-y-auto">
-      <div className="bg-surface rounded-2xl shadow-2xl w-full max-w-sm overflow-hidden my-4 sm:my-auto sm:mt-16">
-        <div className="bg-gradient-to-r from-amber-500 to-amber-400 px-6 py-5 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-surface/20 flex items-center justify-center">
-              <KeyRound size={16} className="text-white" />
-            </div>
-            <div>
-              <h2 className="text-base font-bold text-white">{t('utilisateursPage.newPasswordTitle')}</h2>
-              <p className="text-xs text-amber-100">{user.prenom} {user.nom}</p>
-            </div>
-          </div>
-          <button type="button" onClick={onClose} className="p-1.5 text-white/70 hover:text-white hover:bg-surface/20 rounded-lg">
-            <X size={18} />
-          </button>
-        </div>
-        <div className="p-6">
-          {done ? (
-            <div className="text-center py-4 space-y-3">
-              <div className="w-12 h-12 bg-success/10 rounded-full flex items-center justify-center mx-auto">
-                <Check size={20} className="text-success" />
-              </div>
-              <p className="text-sm font-medium text-fg">{t('utilisateursPage.passwordResetDone')}</p>
-              <p className="text-xs text-fg-muted">{t('utilisateursPage.passwordResetHint')}</p>
-              <button onClick={onClose} className="btn-primary mx-auto mt-2">{t('utilisateursPage.close')}</button>
-            </div>
-          ) : (
-            <form onSubmit={submit} className="space-y-4">
-              {error && <div className="p-3 bg-danger/10 border border-danger/20 rounded-xl text-sm text-danger">{error}</div>}
-              <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-gray-600">{t('utilisateursPage.newPasswordLabel')} <span className="text-red-400">*</span></label>
-                <div className="relative">
-                  <input type={showPwd ? 'text' : 'password'} value={password} onChange={(e) => setPassword(e.target.value)}
-                    required minLength={10}
-                    className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-border-strong bg-surface focus:outline-none focus:ring-2 focus:ring-amber-300 focus:border-amber-400 pr-10"
-                    placeholder={t('utilisateursPage.passwordPlaceholder')} />
-                  <button type="button" onClick={() => setShowPwd(!showPwd)} className="absolute right-3 top-1/2 -translate-y-1/2 text-fg-subtle">
-                    {showPwd ? <EyeOff size={15} /> : <Eye size={15} />}
-                  </button>
-                </div>
-              </div>
-              <div className="flex justify-end gap-2">
-                <button type="button" onClick={onClose} className="btn-secondary">{t('utilisateursPage.cancel')}</button>
-                <button type="submit" disabled={loading} className="px-4 py-2 bg-warning/100 hover:bg-amber-600 text-white text-sm font-medium rounded-xl flex items-center gap-2 transition-colors">
-                  {loading ? <Loader2 size={14} className="animate-spin" /> : <KeyRound size={14} />}
-                  {t('utilisateursPage.reset')}
-                </button>
-              </div>
-            </form>
-          )}
-        </div>
       </div>
     </div>
   );
@@ -336,6 +261,7 @@ export default function UtilisateursPage() {
   const [pending,   setPending]   = useState([]);
   const [total,     setTotal]     = useState(0);
   const [pageCount, setPageCount] = useState(1);
+  const [demandes,  setDemandes]  = useState([]);
 
   // La recherche part au serveur : sans délai, chaque frappe ferait une
   // requête. Même temporisation que les listes de spécimens.
@@ -367,6 +293,15 @@ export default function UtilisateursPage() {
   }, [page, limit, debounced, filterRole, filterActif]);
   useEffect(() => { refresh(); }, [refresh]);
 
+  // Demandes « mot de passe oublié » faites depuis la page de connexion.
+  // Rechargées quand le serveur en signale une nouvelle (SSE, admins seulement).
+  const chargerDemandes = useCallback(async () => {
+    try { setDemandes((await api.get('/auth/users/demandes-reinit')).data.items); }
+    catch { /* la liste principale reste utilisable */ }
+  }, []);
+  useEffect(() => { chargerDemandes(); }, [chargerDemandes]);
+  useSse('reinit_demandee', chargerDemandes);
+
   const paged = users;
 
   const toggleActif = useCallback(async (u) => {
@@ -388,7 +323,11 @@ export default function UtilisateursPage() {
   }, [refresh, t]);
 
   const closeModal = () => setModal(null);
-  const onSaved    = () => { closeModal(); refresh(); };
+  const onSaved    = (data) => {
+    if (data?.lien) setModal({ type: 'lien', user: data.user, lien: data.lien });
+    else closeModal();
+    refresh();
+  };
 
   // Colonnes — dépendent de me, toggleActif, changeRole, remove, setModal
   const columns = useMemo(() => [
@@ -406,6 +345,11 @@ export default function UtilisateursPage() {
                 <span className="ml-2 text-2xs bg-primary-100 text-primary-600 px-1.5 py-0.5 rounded-full font-medium">{t('utilisateursPage.youBadge')}</span>
               )}
             </p>
+            {u.reinitDemandeeAt && (
+              <span className="inline-flex items-center gap-1 mt-0.5 text-2xs bg-warning/10 text-warning px-1.5 py-0.5 rounded-full font-medium">
+                <KeyRound size={10} /> {t('lienMdp.demandeBadge')}
+              </span>
+            )}
           </div>
         </div>
       ),
@@ -503,7 +447,7 @@ export default function UtilisateursPage() {
                 <ShieldCheck size={14} />
               </button>
             )}
-            <button onClick={() => setModal({ type: 'reset', user: u })} title={t('utilisateursPage.reinitialiserMdp')}
+            <button onClick={() => setModal({ type: 'lien', user: u })} title={t('lienMdp.boutonTitre')} aria-label={t('lienMdp.boutonTitre')}
               className="p-2.5 min-w-[44px] min-h-[44px] flex items-center justify-center text-fg-subtle hover:text-amber-600 hover:bg-warning/10 rounded-lg transition-colors">
               <KeyRound size={14} />
             </button>
@@ -599,6 +543,34 @@ export default function UtilisateursPage() {
         </div>
       )}
 
+      {/* Demandes de réinitialisation du mot de passe */}
+      {demandes.length > 0 && (
+        <div className="card border-l-4 border-warning overflow-hidden">
+          <div className="px-5 py-3 bg-warning/10 border-b border-border flex items-center gap-2">
+            <KeyRound size={15} className="text-warning" />
+            <h2 className="text-sm font-semibold text-fg">
+              {interpolate(t(demandes.length > 1 ? 'lienMdp.demandesTitre' : 'lienMdp.demandeTitre'), { n: demandes.length })}
+            </h2>
+          </div>
+          <div className="divide-y divide-border">
+            {demandes.map((u) => (
+              <div key={u.id} className="px-5 py-3 flex items-center gap-4">
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-semibold text-fg">{u.prenom} {u.nom}</p>
+                  <p className="text-xs text-fg-subtle truncate">{u.email}</p>
+                </div>
+                <p className="text-xs text-fg-subtle hidden sm:block">
+                  {new Date(u.reinitDemandeeAt).toLocaleString(t('common.locale'), { dateStyle: 'short', timeStyle: 'short' })}
+                </p>
+                <button onClick={() => setModal({ type: 'lien', user: u })} className="btn-primary text-xs">
+                  {t('lienMdp.generer')}
+                </button>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
       {/* Barre de filtres */}
       <div className="card p-3 flex flex-wrap items-center gap-2">
         <div className="relative flex-1 min-w-[200px]">
@@ -647,7 +619,10 @@ export default function UtilisateursPage() {
       {/* Modals */}
       {modal?.type === 'create' && <UserModal onClose={closeModal} onSaved={onSaved} />}
       {modal?.type === 'edit'   && <UserModal user={modal.user} onClose={closeModal} onSaved={onSaved} />}
-      {modal?.type === 'reset'  && <ResetPasswordModal user={modal.user} onClose={closeModal} />}
+      {modal?.type === 'lien'   && (
+        <LienMotDePasseModal user={modal.user} lien={modal.lien} onClose={closeModal}
+          onGenere={() => { chargerDemandes(); refresh(); }} />
+      )}
       {modal?.type === 'specimens' && <SpecimenAccessModal user={modal.user} onClose={closeModal} onSaved={onSaved} />}
     </div>
   );

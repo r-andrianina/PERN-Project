@@ -5,6 +5,7 @@ import axios from 'axios';
 import { toast } from '../lib/toast';
 import useConnectionStore from '../store/connectionStore';
 import { urlDeConnexion } from '../lib/session';
+import { tCourant } from '../lib/i18n';
 
 const api = axios.create({
   baseURL: import.meta.env.VITE_API_URL ?? 'http://localhost:3000/api/v1',
@@ -59,7 +60,7 @@ api.interceptors.response.use(
         isRedirecting401 = true;
         localStorage.removeItem('token');
         localStorage.removeItem('user');
-        toast.warning('Session expirée — veuillez vous reconnecter.');
+        toast.warning(tCourant('erreursGlobales.sessionExpiree'));
         // La page courante voyage dans l'URL : après reconnexion,
         // l'utilisateur revient là où il travaillait.
         const ici = window.location.pathname + window.location.search;
@@ -67,10 +68,10 @@ api.interceptors.response.use(
       }
     } else if (status === 429) {
       // Rate limit atteint
-      toast.error(message || 'Trop de tentatives — réessayez dans quelques minutes.');
+      toast.error(message || tCourant('erreursGlobales.tropDeTentatives'));
     } else if (status >= 500) {
       // Erreur serveur inattendue
-      toast.error('Erreur serveur inattendue. Veuillez réessayer.');
+      toast.error(tCourant('erreursGlobales.erreurServeur'));
     }
     // Les erreurs 400/403/404/409 sont gérées localement par chaque composant
 

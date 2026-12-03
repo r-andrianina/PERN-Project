@@ -2,70 +2,53 @@
 // Transforme une entrée audit_logs (telle que renvoyée par /notifications)
 // en phrase lisible pour le centre de notifications.
 
-const ENTITY_LABELS = {
-  Moustique:            'le moustique',
-  Tique:                'la tique',
-  Puce:                 'la puce',
-  Localite:             'la localité',
-  MethodeCollecte:      'la méthode de collecte',
-  Mission:              'la mission',
-  Projet:               'le projet',
-  Hote:                 "l'hôte",
-  Container:            'le container',
-  TaxonomieSpecimen:    'la taxonomie',
-  TaxonomieHote:        'la taxonomie hôte',
-  TypeMethodeCollecte:  'le type de méthode',
-  SolutionConservation: 'la solution de conservation',
-  TypeEnvironnement:    "le type d'environnement",
-  TypeHabitat:          "le type d'habitat",
-  Personnel:            'la fiche du personnel',
-  User:                 "l'utilisateur",
+import { tCourant, interpolate } from '../lib/i18n';
+
+// Phrases traduites (2026-12-03) : notifTexte.* dans lib/i18n.js, lues dans
+// la langue courante. Les composants qui les affichent utilisent useT() et se
+// re-rendent donc au changement de langue.
+const tr = (cle, vars) => interpolate(tCourant(`notifTexte.${cle}`), vars);
+// Libellé connu, ou repli sur la valeur brute (entité / action inconnue).
+const connu = (cle, brut) => {
+  const complet = `notifTexte.${cle}`;
+  const v = tCourant(complet);
+  return v === complet ? brut : v;
 };
 
-const ACTION_VERBS = {
-  CREATE:     'a créé',
-  UPDATE:     'a modifié',
-  DELETE:     'a supprimé',
-  ACTIVATE:   'a activé',
-  DEACTIVATE: 'a désactivé',
-  READ:       'a consulté',
-};
-
-const FIELD_LABELS = {
-  nom: 'nom', code: 'code', actif: 'statut', description: 'description',
-  nombre: 'nombre', sexe: 'sexe', stade: 'stade', notes: 'notes',
-  role: 'rôle', capacity: 'capacité', type: 'type',
-  taxonomieId: 'taxonomie', solutionId: 'solution', dateCollecte: 'date de collecte',
-  region: 'région', district: 'district', commune: 'commune', fokontany: 'fokontany',
-  contacts: 'contacts locaux', fonction: 'fonction', equipe: 'équipe',
-  typeMethodeId: 'type de méthode', typeHabitatId: 'habitat', typeEnvironnementId: 'environnement',
-};
+// Champs suivis dans le détail d'une modification (libellés : notifTexte.champs).
+const CHAMPS_SUIVIS = [
+  'nom', 'code', 'actif', 'description', 'nombre', 'sexe', 'stade', 'notes',
+  'role', 'capacity', 'type', 'taxonomieId', 'solutionId', 'dateCollecte',
+  'region', 'district', 'commune', 'fokontany', 'contacts', 'fonction', 'equipe',
+  'typeMethodeId', 'typeHabitatId', 'typeEnvironnementId',
+];
 
 const GPS_ENTITIES = new Set(['Localite', 'MethodeCollecte']);
 
 function describeGpsChange(old, neu) {
   if (old.altitudeM !== undefined && neu.altitudeM !== undefined && Number(old.altitudeM ?? 0) !== Number(neu.altitudeM ?? 0)) {
-    return `Altitude modifiée de ${old.altitudeM ?? '—'}m à ${neu.altitudeM ?? '—'}m`;
+    return tr('altitude', { avant: old.altitudeM ?? '—', apres: neu.altitudeM ?? '—' });
   }
   const latChanged = old.latitude !== undefined && neu.latitude !== undefined && Number(old.latitude ?? 0) !== Number(neu.latitude ?? 0);
   const lngChanged = old.longitude !== undefined && neu.longitude !== undefined && Number(old.longitude ?? 0) !== Number(neu.longitude ?? 0);
-  if (latChanged || lngChanged) return 'Coordonnées GPS modifiées';
+  if (latChanged || lngChanged) return tr('coordonnees');
   return null;
 }
 
 function describeFieldChanges(old, neu) {
-  const changed = Object.keys(FIELD_LABELS).filter((f) =>
+  const changed = CHAMPS_SUIVIS.filter((f) =>
     old[f] !== undefined && neu[f] !== undefined && String(old[f]) !== String(neu[f])
   );
   if (!changed.length) return null;
-  return `${FIELD_LABELS[changed[0]]} modifié${changed.length > 1 ? `, +${changed.length - 1} autre(s)` : ''}`;
+  const premier = tr('champModifie', { champ: connu(`champs.${changed[0]}`, changed[0]) });
+  return changed.length > 1 ? premier + tr('autresChamps', { n: changed.length - 1 }) : premier;
 }
 
 /** Construit la phrase d'une notification, ex: "Rindra a modifié le point GPS [ID: 24] (...)" */
 export function formatNotificationText(item) {
-  const author = item.user ? `${item.user.prenom} ${item.user.nom}` : 'Un utilisateur';
-  const verb    = ACTION_VERBS[item.action] || item.action;
-  const label   = ENTITY_LABELS[item.entity] || item.entity;
+  const auteur = item.user ? `${item.user.prenom} ${item.user.nom}` : tr('unUtilisateur');
+  const verbe  = connu(`verbes.${item.action}`, item.action);
+  const entite = connu(`entites.${item.entity}`, item.entity);
   const old = item.oldValues || {};
   const neu = item.newValues || {};
 
@@ -73,25 +56,34 @@ export function formatNotificationText(item) {
   // unique. Le rendu générique ("a créé ImportMoustiques [ID: 43]") serait
   // trompeur — l'ID est celui de la mission, pas d'un spécimen.
   if (item.entity === 'ImportMoustiques') {
-    const n       = neu.importes ?? 0;
-    const cible   = neu.ordreMission ? `la mission « ${neu.ordreMission} »` : `la mission [ID: ${item.entityId}]`;
-    const fichier = neu.fichier ? ` — fichier ${neu.fichier}` : '';
-    return `${author} a importé ${n} moustique${n > 1 ? 's' : ''} dans ${cible}${fichier}`;
+    const n = neu.importes ?? 0;
+    return tr('importMoustiques', {
+      auteur, n,
+      specimens: tr(n > 1 ? 'moustiques' : 'moustique'),
+      cible: neu.ordreMission ? tr('missionNommee', { om: neu.ordreMission }) : tr('missionId', { id: item.entityId }),
+      fichier: neu.fichier ? tr('fichier', { nom: neu.fichier }) : '',
+    });
   }
 
   // Import de l'annuaire du personnel : un lot de fiches, pas une fiche.
   if (item.entity === 'ImportPersonnel') {
-    const fichier = neu.import ? ` (${neu.import})` : '';
-    return `${author} a importé l'annuaire du personnel${fichier} : ${neu.creees ?? 0} fiche(s) créée(s), ${neu.misesAJour ?? 0} mise(s) à jour`;
+    return tr('importPersonnel', {
+      auteur,
+      fichier: neu.import ? ` (${neu.import})` : '',
+      creees: neu.creees ?? 0,
+      maj: neu.misesAJour ?? 0,
+    });
   }
 
   if (GPS_ENTITIES.has(item.entity) && item.action === 'UPDATE') {
     const gpsDetail = describeGpsChange(old, neu);
-    if (gpsDetail) return `${author} ${verb} le point GPS [ID: ${item.entityId}] (${gpsDetail})`;
+    if (gpsDetail) {
+      return tr('phrase', { auteur, verbe, cible: tr('cibleId', { entite: tr('pointGps'), id: item.entityId }), detail: ` (${gpsDetail})` });
+    }
   }
 
-  const name = neu.nom ?? old.nom ?? neu.idTerrain ?? old.idTerrain ?? null;
-  const target = name ? `${label} « ${name} »` : `${label} [ID: ${item.entityId}]`;
+  const nom = neu.nom ?? old.nom ?? neu.idTerrain ?? old.idTerrain ?? null;
+  const cible = nom ? tr('cibleNommee', { entite, nom }) : tr('cibleId', { entite, id: item.entityId });
 
   let detail = '';
   if (item.action === 'UPDATE') {
@@ -99,7 +91,7 @@ export function formatNotificationText(item) {
     if (fieldDetail) detail = ` (${fieldDetail})`;
   }
 
-  return `${author} ${verb} ${target}${detail}`;
+  return tr('phrase', { auteur, verbe, cible, detail });
 }
 
 /** Résout l'URL de navigation pour une entrée audit_log.
@@ -130,18 +122,22 @@ export function resolveEntityUrl(entity, entityId, action) {
   return urls[entity] ?? null;
 }
 
-/** Formate une date en "Aujourd'hui à 14h32", "Hier à 09h15" ou date complète. */
+/** Formate une date : « Aujourd'hui à 14h32 » / "Today at 14:32", « Hier à … », ou date complète. */
 export function formatRelativeDate(dateStr) {
-  const date = new Date(dateStr);
-  const now  = new Date();
-  const time = date.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }).replace(':', 'h');
+  const date   = new Date(dateStr);
+  const now    = new Date();
+  const locale = tCourant('common.locale');
+  const brute  = date.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit', hour12: false });
+  // Usage français : 14h32 ; ailleurs 14:32.
+  const heure  = locale.startsWith('fr') ? brute.replace(':', 'h') : brute;
 
   const sameDay = (a, b) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
-  if (sameDay(date, now)) return `Aujourd'hui à ${time}`;
+  if (sameDay(date, now)) return tr('aujourdhui', { heure });
 
   const yesterday = new Date(now);
   yesterday.setDate(now.getDate() - 1);
-  if (sameDay(date, yesterday)) return `Hier à ${time}`;
+  if (sameDay(date, yesterday)) return tr('hier', { heure });
 
-  return `${date.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' })} à ${time}`;
+  const jour = date.toLocaleDateString(locale, { day: '2-digit', month: '2-digit', year: 'numeric' });
+  return tr('dateHeure', { date: jour, heure });
 }

@@ -21,6 +21,7 @@ import RegisterPage from '../pages/auth/RegisterPage';
 import MainLayout   from '../components/layout/MainLayout';
 
 // Chargement différé : toutes les autres pages (code splitting)
+const ChoisirMotDePassePage = lazy(() => import('../pages/auth/ChoisirMotDePassePage'));
 const DashboardPage       = lazy(() => import('../pages/dashboard/DashboardPage'));
 const ProjetsPage         = lazy(() => import('../pages/projets/ProjetsPage'));
 const ProjetDetail        = lazy(() => import('../pages/projets/ProjetDetail'));
@@ -102,6 +103,9 @@ const PermissionRoute = ({ children, permission }) => {
 const router = createBrowserRouter([
   { path: '/login',    element: <PublicRoute><LoginPage /></PublicRoute>, errorElement: <RouteErrorBoundary /> },
   { path: '/register', element: <PublicRoute><RegisterPage /></PublicRoute>, errorElement: <RouteErrorBoundary /> },
+  // Lien à usage unique (réinitialisation ou activation). Hors PublicRoute :
+  // il doit fonctionner même si une autre session est ouverte dans le navigateur.
+  { path: '/mot-de-passe', element: <Suspense fallback={<PageLoader />}><ChoisirMotDePassePage /></Suspense>, errorElement: <RouteErrorBoundary /> },
   {
     path: '/',
     element: <ProtectedRoute><MainLayout /></ProtectedRoute>,

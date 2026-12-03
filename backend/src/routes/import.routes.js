@@ -5,6 +5,7 @@ const multer       = require('multer');
 const path         = require('path');
 const ctrl         = require('../controllers/import.controller');
 const historique   = require('../controllers/importHistorique.controller');
+const tiques       = require('../controllers/importTiques.controller');
 const { verifyToken, checkSpecimenAccess, requirePermission } = require('../middlewares/auth.middleware');
 const { importLimiter, analyseLimiter } = require('../middlewares/rateLimiter');
 const asyncHandler = require('../middlewares/asyncHandler');
@@ -57,6 +58,7 @@ router.use(verifyToken);
 
 // GET /api/v1/import/template/moustiques — accessible à tous les rôles
 router.get('/template/moustiques', asyncHandler(ctrl.getTemplateMoustiques));
+router.get('/template/tiques',     asyncHandler(tiques.getTemplateTiques));
 
 router.use(requirePermission('donnees.importer'));
 
@@ -83,5 +85,14 @@ router.post('/moustiques/lignes-a-corriger',
 // POST /api/v1/import/moustiques
 router.post('/moustiques',
   importLimiter, annonceLimite, upload.single('file'), asyncHandler(ctrl.importMoustiques));
+
+// ── Tiques (2026-12-02) : mêmes gardes, droit « tique » ──
+router.use('/tiques', checkSpecimenAccess('tique'));
+router.post('/tiques/validate',
+  analyseLimiter, annonceLimite, upload.single('file'), asyncHandler(tiques.validateTiques));
+router.post('/tiques/lignes-a-corriger',
+  analyseLimiter, annonceLimite, upload.single('file'), asyncHandler(tiques.exporterLignesACorrigerTiques));
+router.post('/tiques',
+  importLimiter, annonceLimite, upload.single('file'), asyncHandler(tiques.importTiques));
 
 module.exports = router;

@@ -39,6 +39,10 @@ function extractObjectLiteral(src, marker) {
       if (ch === inString) inString = null;
       continue;
     }
+    // Commentaires : une apostrophe dans « // l'utilisateur … » ouvrait une
+    // chaîne fantôme et faisait échouer toute l'extraction (2026-12-03).
+    if (ch === '/' && src[i + 1] === '/') { i = src.indexOf('\n', i); if (i === -1) i = src.length; continue; }
+    if (ch === '/' && src[i + 1] === '*') { i = src.indexOf('*/', i + 2) + 1; continue; }
     if (ch === "'" || ch === '"' || ch === '`') { inString = ch; continue; }
     if (ch === '{') depth++;
     else if (ch === '}') {
