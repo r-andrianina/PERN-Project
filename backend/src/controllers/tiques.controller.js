@@ -7,7 +7,8 @@
 const prisma  = require('../config/prisma');
 const ExcelJS = require('exceljs');
 const fs      = require('fs');
-const { resolveSpecimenTaxonomyIdCached, libelleTaxonomie } = require('../utils/taxonomyResolve');
+const { resolveSpecimenTaxonomyIdCached, decomposeTaxon } = require('../utils/taxonomyResolve');
+const { includeWithHote } = require('../utils/specimenSearch');
 const { generateMany } = require('../utils/idTerrain');
 const { refsReason } = require('../utils/specimenRefs');
 const { BLOOD_MEAL, normalizeKey } = require('../utils/importMappings');
@@ -181,16 +182,12 @@ const exportExcel = async (req, res) => {
     where.AND = [...(where.AND || []), projetScopeWhere(['methode', 'localite', 'mission'], ids)];
   }
 
+  // Même jointure que l'exploration des données (utils/specimenSearch), pour
+  // que les deux fichiers disent la même chose d'une même tique.
   const tiques = await prisma.tique.findMany({
     where,
-    include: {
-      methode:   { select: { typeMethode: { select: { nom: true } }, localite: { select: { nom: true, region: true, latitude: true, longitude: true, mission: { select: { ordreMission: true } } } } } },
-      hote:      { include: { taxonomieHote: { select: { nom: true } } } },
-      taxonomie:    { include: { parent: { include: { parent: { include: { parent: true } } } } } },
-      solution:  { select: { nom: true } },
-      container: { select: { code: true } },
-    },
-    orderBy: { createdAt: 'desc' },
+    include: includeWithHote,
+    orderBy: [{ dateCollecte: 'desc' }, { id: 'desc' }],
   });
 
   const workbook  = new ExcelJS.Workbook();
@@ -198,23 +195,34 @@ const exportExcel = async (req, res) => {
   worksheet.columns = [
     { header: 'ID',                key: 'id',              width: 8  },
     { header: 'ID terrain',        key: 'idTerrain',       width: 14 },
-    { header: 'Mission',           key: 'mission',         width: 15 },
-    { header: 'Localité',          key: 'localite',        width: 20 },
-    { header: 'Région',            key: 'region',          width: 15 },
-    { header: 'Latitude',          key: 'latitude',        width: 12 },
-    { header: 'Longitude',         key: 'longitude',       width: 12 },
-    { header: 'Méthode',           key: 'methode',         width: 20 },
-    { header: 'Taxonomie',         key: 'taxonomie',       width: 25 },
+    // Genre et espèce séparés, comme l'export de l'exploration : la colonne
+    // unique « Taxonomie » obligeait à redécouper la chaîne dans Excel.
+    { header: 'Genre',             key: 'genre',           width: 20 },
+    { header: 'Espèce',            key: 'espece',          width: 20 },
     { header: 'Nombre',            key: 'nombre',          width: 8  },
     { header: 'Sexe',              key: 'sexe',            width: 10 },
     { header: 'Stade',             key: 'stade',           width: 10 },
-    { header: 'Gorgée',            key: 'gorge',           width: 10 },
-    { header: 'Partie corps hôte', key: 'partieCorpsHote', width: 18 },
+    // Codes NC / N / PG / G (cf. GORGEMENT_TIQUE).
+    { header: 'Gorgement',         key: 'gorge',           width: 11 },
     { header: 'Hôte',              key: 'hote',            width: 20 },
+    { header: 'ID hôte',           key: 'hoteId',          width: 14 },
+    { header: 'Sexe hôte',         key: 'hoteSexe',        width: 10 },
+    { header: 'Partie corps hôte', key: 'partieCorpsHote', width: 18 },
+    { header: 'Date collecte',     key: 'dateCollecte',    width: 14 },
+    { header: 'Projet',            key: 'projet',          width: 22 },
+    { header: 'Mission',           key: 'mission',         width: 15 },
+    { header: 'Localité',          key: 'localite',        width: 20 },
+    { header: 'Région',            key: 'region',          width: 15 },
+    { header: 'District',          key: 'district',        width: 14 },
+    { header: 'Commune',           key: 'commune',         width: 14 },
+    { header: 'Fokontany',         key: 'fokontany',       width: 18 },
+    { header: 'Latitude',          key: 'latitude',        width: 12 },
+    { header: 'Longitude',         key: 'longitude',       width: 12 },
+    { header: 'Méthode',           key: 'methode',         width: 14 },
+    { header: 'Type de méthode',   key: 'typeMethode',     width: 22 },
     { header: 'Solution',          key: 'solution',        width: 15 },
-    { header: 'Container',         key: 'container',       width: 18 },
-    { header: 'Position',          key: 'position',        width: 12 },
-    { header: 'Date collecte',     key: 'dateCollecte',    width: 15 },
+    { header: 'Boîte',             key: 'container',       width: 18 },
+    { header: 'Position',          key: 'position',        width: 10 },
     { header: 'Notes',             key: 'notes',           width: 30 },
   ];
   worksheet.getRow(1).font      = { bold: true, color: { argb: 'FFFFFFFF' } };
@@ -222,26 +230,38 @@ const exportExcel = async (req, res) => {
   worksheet.getRow(1).alignment = { horizontal: 'center' };
 
   tiques.forEach((t) => {
+    const { genre, espece } = decomposeTaxon(t.taxonomie);
+    const m   = t.methode;
+    const loc = m.localite;
     worksheet.addRow({
       id:              t.id,
       idTerrain:       t.idTerrain,
-      mission:         t.methode.localite.mission.ordreMission,
-      localite:        t.methode.localite.nom,
-      region:          t.methode.localite.region,
-      latitude:        t.methode.localite.latitude,
-      longitude:       t.methode.localite.longitude,
-      methode:         t.methode.typeMethode?.nom,
-      taxonomie:       libelleTaxonomie(t.taxonomie),
+      genre:           genre  ?? '',
+      espece:          espece ?? '',
       nombre:          t.nombre,
       sexe:            t.sexe,
       stade:           t.stade,
       gorge:           t.gorge,
-      partieCorpsHote: t.partieCorpsHote,
       hote:            t.hote?.taxonomieHote?.nom,
+      hoteId:          t.hote?.idTerrain,
+      hoteSexe:        t.hote?.sexe,
+      partieCorpsHote: t.partieCorpsHote,
+      dateCollecte:    t.dateCollecte ? t.dateCollecte.toISOString().split('T')[0] : null,
+      projet:          loc.mission.projet?.nom ?? loc.mission.projet?.code,
+      mission:         loc.mission.ordreMission,
+      localite:        loc.nom,
+      region:          loc.region,
+      district:        loc.district,
+      commune:         loc.commune,
+      fokontany:       loc.fokontany,
+      // Coordonnées du piège d'abord, de la localité en repli (cf. recherche).
+      latitude:        m.latitude  ?? loc.latitude,
+      longitude:       m.longitude ?? loc.longitude,
+      methode:         m.typeMethode?.code && m.numero != null ? `${m.typeMethode.code}_${m.numero}` : m.typeMethode?.code,
+      typeMethode:     m.typeMethode?.nom,
       solution:        t.solution?.nom,
       container:       t.container?.code,
       position:        t.position,
-      dateCollecte:    t.dateCollecte ? t.dateCollecte.toISOString().split('T')[0] : null,
       notes:           t.notes,
     });
   });

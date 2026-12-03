@@ -182,3 +182,44 @@ describe('Cascade de saisie : missions de tiques seulement', () => {
     expect(tiques.body.methodes.map((x) => x.id)).toEqual([ctx.mA.id]);
   });
 });
+
+describe('Tique : exports Excel', () => {
+  const ExcelJS = require('exceljs');
+  const telecharger = async (url) => {
+    const r = await request(app).get(url)
+      .set('Authorization', `Bearer ${jeton}`)
+      .buffer(true)
+      .parse((res, cb) => { const m = []; res.on('data', (c) => m.push(c)); res.on('end', () => cb(null, Buffer.concat(m))); });
+    expect(r.status).toBe(200);
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load(r.body);
+    const ws = wb.worksheets[0];
+    const entetes = ws.getRow(1).values.slice(1);
+    const ligne = Object.fromEntries(entetes.map((h, i) => [h, ws.getRow(2).getCell(i + 1).value]));
+    return { entetes, ligne };
+  };
+
+  beforeEach(async () => {
+    const r = await creer({ hoteId: ctx.hA.id, gorge: 'PG', partieCorpsHote: 'Oreille' });
+    expect(r.status).toBe(201);
+  });
+
+  it('l\'export des tiques sépare genre et espèce et identifie l\'hôte', async () => {
+    const { ligne } = await telecharger(`/api/v1/tiques/export?methodeId=${ctx.mA.id}`);
+    expect(ligne).toMatchObject({
+      Genre: 'Amblyomma', 'Espèce': 'variegatum', Gorgement: 'PG',
+      'ID hôte': 'MR591', 'Partie corps hôte': 'Oreille', Projet: 'MENABE', 'Méthode': 'PRISE-HOTE_1',
+    });
+  });
+
+  it('l\'export de l\'exploration porte l\'identifiant de l\'hôte et le site de fixation', async () => {
+    const { ligne } = await telecharger('/api/v1/recherche/specimens/export?types=tique');
+    expect(ligne).toMatchObject({ 'ID hôte': 'MR591', 'Partie corps hôte': 'Oreille', 'Statut sanguin': 'PG' });
+  });
+
+  it('la recherche renvoie le site de fixation', async () => {
+    const r = await request(app).get('/api/v1/recherche/specimens?types=tique').set('Authorization', `Bearer ${jeton}`);
+    expect(r.status).toBe(200);
+    expect(r.body.items[0]).toMatchObject({ partieCorpsHote: 'Oreille', hote: { idTerrain: 'MR591' } });
+  });
+});
