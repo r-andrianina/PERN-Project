@@ -72,12 +72,15 @@ const service = createSpecimenService({
 
 const {
   list: listTiques, getOne: getTique, create: createTique,
-  update: updateTique, remove: deleteTique,
+  update: updateTique, remove: deleteTique, removeMany: bulkDeleteTiques,
 } = createSpecimenController(service, {
   entityLabel: 'Tique',
   itemsKey: 'tiques',
   itemKey: 'tique',
-  messages: { created: 'Tique enregistrée', updated: 'Tique mise à jour', deleted: 'Tique supprimée' },
+  messages: {
+    created: 'Tique enregistrée', updated: 'Tique mise à jour', deleted: 'Tique supprimée',
+    bulkDeleted: (n, epargnees) => `${n} tique(s) supprimée(s)${epargnees ? ` — ${epargnees} conservée(s) car référencée(s) en laboratoire ou dans un pool` : ''}`,
+  },
 });
 
 // Excel : col1=Genre, col2=Espèce, col3=Nombre, col4=Sexe, col5=Stade,
@@ -272,4 +275,4 @@ const exportExcel = async (req, res) => {
   res.end();
 };
 
-module.exports = { listTiques, getTique, createTique, updateTique, deleteTique, importExcel, exportExcel };
+module.exports = { listTiques, getTique, createTique, updateTique, deleteTique, bulkDeleteTiques, importExcel, exportExcel };

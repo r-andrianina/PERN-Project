@@ -52,7 +52,18 @@ function createSpecimenController(service, config) {
     return res.json({ message: messages.deleted });
   };
 
-  return { list, getOne, create, update, remove };
+  // DELETE /<type>/bulk — { ids } ou { filters } (cf. service.removeMany).
+  const removeMany = async (req, res) => {
+    const { deleted, skipped, criteria } = await service.removeMany(req.body, req.user);
+    await logAudit({
+      req, action: ACTIONS.DELETE, entity: entityLabel, entityId: null,
+      oldValues: { bulkDelete: true, deleted, skipped, criteria: JSON.stringify(criteria) },
+    });
+    const message = messages.bulkDeleted ? messages.bulkDeleted(deleted, skipped) : `${deleted} supprimé(s)`;
+    return res.json({ deleted, skipped, message });
+  };
+
+  return { list, getOne, create, update, remove, removeMany };
 }
 
 module.exports = { createSpecimenController };

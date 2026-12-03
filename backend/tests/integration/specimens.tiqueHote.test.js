@@ -223,3 +223,45 @@ describe('Tique : exports Excel', () => {
     expect(r.body.items[0]).toMatchObject({ partieCorpsHote: 'Oreille', hote: { idTerrain: 'MR591' } });
   });
 });
+
+describe('Tique : suppression en masse', () => {
+  const supprimer = (corps, j = jeton) => request(app).delete('/api/v1/tiques/bulk')
+    .set('Authorization', `Bearer ${j}`).send(corps);
+
+  beforeEach(async () => {
+    for (const idTerrain of ['TQ_A', 'TQ_B', 'XX_C']) {
+      expect((await creer({ idTerrain })).status).toBe(201);
+    }
+  });
+
+  it('supprime une sélection d\'identifiants', async () => {
+    const [a] = await prisma.tique.findMany({ where: { idTerrain: 'TQ_A' } });
+    const r = await supprimer({ ids: [a.id] });
+    expect(r.status).toBe(200);
+    expect(r.body.deleted).toBe(1);
+    expect((await prisma.tique.findMany()).map((t) => t.idTerrain).sort()).toEqual(['TQ_B', 'XX_C']);
+  });
+
+  it('supprime exactement les résultats du filtre de la liste', async () => {
+    const liste = await request(app).get('/api/v1/tiques?search=TQ_').set('Authorization', `Bearer ${jeton}`);
+    expect(liste.body.total).toBe(2);
+    const r = await supprimer({ filters: { search: 'TQ_' } });
+    expect(r.body.deleted).toBe(2);
+    expect((await prisma.tique.findMany()).map((t) => t.idTerrain)).toEqual(['XX_C']);
+  });
+
+  it('refuse un filtre vide plutôt que de tout supprimer', async () => {
+    const r = await supprimer({ filters: {} });
+    expect(r.status).toBe(400);
+    expect(await prisma.tique.count()).toBe(3);
+  });
+
+  it('épargne une tique référencée en laboratoire', async () => {
+    const [a] = await prisma.tique.findMany({ where: { idTerrain: 'TQ_A' } });
+    const admin = await prisma.user.findFirst();
+    await prisma.manipulationLabo.create({ data: { typeManipulation: 'identification_morpho', specimenType: 'tique', specimenId: a.id, operateurId: admin.id } });
+    const r = await supprimer({ filters: { search: 'TQ_' } });
+    expect(r.body).toMatchObject({ deleted: 1, skipped: 1 });
+    expect(await prisma.tique.count({ where: { id: a.id } })).toBe(1);
+  });
+});

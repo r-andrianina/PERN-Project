@@ -25,7 +25,7 @@ const prisma   = require('../config/prisma');
 const AppError = require('../utils/AppError');
 const { generateIdTerrain, generateMany, isIdTerrainUnique } = require('../utils/idTerrain');
 const { validatePlacement, nextAvailablePositions } = require('../utils/container');
-const { countSpecimenRefs } = require('../utils/specimenRefs');
+const { countSpecimenRefs, findReferencedSpecimenIds } = require('../utils/specimenRefs');
 const { getAccessibleProjetIds, canBypass, projetScopeWhere, assertProjetAccessible } = require('../utils/access');
 
 /**
@@ -346,7 +346,34 @@ function createSpecimenService(config) {
     return { before };
   };
 
-  return { list, getById, create, update, remove, pickAuditFields };
+  // Suppression en masse (2026-12-03, tiques ; même contrat que
+  // DELETE /moustiques/bulk) : soit des ids, soit les filtres de la LISTE —
+  // c'est buildWhere qui les traduit, si bien que « tout ce qui correspond au
+  // filtre » désigne exactement les lignes affichées. Le cloisonnement projet
+  // s'applique comme pour la liste. Les spécimens référencés en labo / pool sont
+  // épargnés plutôt que de bloquer le lot (B6).
+  const removeMany = async ({ ids, filters } = {}, user) => {
+    let where;
+    if (Array.isArray(ids) && ids.length) {
+      where = { id: { in: ids.map(Number).filter(Number.isInteger) } };
+    } else if (filters && typeof filters === 'object') {
+      where = buildWhere(filters);
+      if (Object.keys(where).length === 0) {
+        throw AppError.badRequest('Au moins un filtre est requis pour éviter une suppression totale accidentelle');
+      }
+    } else {
+      throw AppError.badRequest('ids ou filters est requis');
+    }
+    where = await applyProjectScope(where, user);
+
+    const trouves   = (await db().findMany({ where, select: { id: true } })).map((r) => r.id);
+    const references = await findReferencedSpecimenIds(refsKey, trouves);
+    const supprimables = trouves.filter((id) => !references.has(id));
+    const { count } = await db().deleteMany({ where: { id: { in: supprimables } } });
+    return { deleted: count, skipped: references.size, criteria: where };
+  };
+
+  return { list, getById, create, update, remove, removeMany, pickAuditFields };
 }
 
 module.exports = { createSpecimenService };

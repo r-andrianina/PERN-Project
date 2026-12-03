@@ -35,6 +35,7 @@ export default function TiquesPage() {
       videCle="tiquesPage.noneYet"
       colonnes={colonnes}
       largeurMin="880px"
+      suppressionGroupee
     />
   );
 }
