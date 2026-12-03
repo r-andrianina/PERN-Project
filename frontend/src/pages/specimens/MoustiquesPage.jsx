@@ -5,7 +5,6 @@ import { Card, Button, Badge, EmptyState, PageHeader, Spinner, Pagination, DataT
 import { useApiQuery } from '../../hooks';
 import { exportBlob, exportDate } from '../../api/exportBlob';
 import api from '../../api/axios';
-import useAuthStore from '../../store/authStore';
 import { dialog } from '../../lib/dialog';
 import SpecimenIcon from '../../components/SpecimenIcon';
 import { formatGorgement } from '../../utils/gorgement';
@@ -13,6 +12,7 @@ import { formatTrancheHoraire } from '../../utils/trancheHoraire';
 import { taxoLabel } from '../../utils/taxoLabel';
 import { useT, interpolate } from '../../lib/i18n';
 import { sortRows } from '../../utils/specimenSort';
+import { usePeut } from '../../hooks/usePeut';
 
 const SEXE_TONE  = { M: 'info', F: 'danger', inconnu: 'default' };
 
@@ -160,8 +160,8 @@ export default function MoustiquesPage() {
   }, [t]);
 
   const navigate = useNavigate();
-  const { user } = useAuthStore();
-  const isAdmin = user?.role === 'admin';
+  const peut = usePeut();
+  const isAdmin = peut('donnees.supprimer'); // suppression groupée
 
   const [search,     setSearch]     = useState('');
   const [debounced,  setDebounced]  = useState('');
@@ -298,13 +298,17 @@ export default function MoustiquesPage() {
         subtitle={interpolate(t('specimenList.total'), { n: total })}
         actions={
           <>
-            <Button variant="secondary" icon={Download}
-              onClick={handleExport} disabled={exporting}>
-              {exporting ? t('specimenList.exporting') : t('specimenList.exportExcel')}
-            </Button>
-            <Button icon={Plus} onClick={() => navigate('/specimens/moustiques/nouveau')}>
-              {t('specimenList.add')}
-            </Button>
+            {peut('donnees.exporter') && (
+              <Button variant="secondary" icon={Download}
+                onClick={handleExport} disabled={exporting}>
+                {exporting ? t('specimenList.exporting') : t('specimenList.exportExcel')}
+              </Button>
+            )}
+            {peut('specimens.saisir') && (
+              <Button icon={Plus} onClick={() => navigate('/specimens/moustiques/nouveau')}>
+                {t('specimenList.add')}
+              </Button>
+            )}
           </>
         }
       />
@@ -316,11 +320,11 @@ export default function MoustiquesPage() {
           icon={() => <SpecimenIcon type="moustique" size={40} />}
           title={t('moustiquesPage.noneYet')}
           description={t('moustiquesPage.startHint')}
-          action={{
+          action={peut('specimens.saisir') ? {
             label: t('specimenList.addFirst'),
             icon: Plus,
             onClick: () => navigate('/specimens/moustiques/nouveau'),
-          }}
+          } : undefined}
         />
       ) : (
         <Card padding="none" className="overflow-hidden">

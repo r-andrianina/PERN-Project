@@ -7,7 +7,7 @@ const path         = require('path');
 const AppError     = require('../../utils/AppError');
 const { MAX_FICHIER_OCTETS } = require('../../utils/excelGuards');
 const ctrl         = require('../../controllers/moustiques.controller');
-const { verifyToken, requireRole, requireMinRole, checkSpecimenAccess } = require('../../middlewares/auth.middleware');
+const { verifyToken, checkSpecimenAccess, requirePermission } = require('../../middlewares/auth.middleware');
 const { validate } = require('../../middlewares/validate');
 const asyncHandler = require('../../middlewares/asyncHandler');
 const schema       = require('../../schemas/specimens.schema');
@@ -37,15 +37,15 @@ const annonceLimite = (req, res, next) => { req.uploadMaxBytes = MAX_FICHIER_OCT
 router.use(verifyToken);
 router.use(checkSpecimenAccess('moustique'));
 
-router.get('/export',  asyncHandler(ctrl.exportExcel));
+router.get('/export',  requirePermission('donnees.exporter'), asyncHandler(ctrl.exportExcel));
 router.get('/',        asyncHandler(ctrl.listMoustiques));
 router.get('/:id',     asyncHandler(ctrl.getMoustique));
 
-router.post('/',   requireMinRole('technicien'), validate(schema.createMoustique), asyncHandler(ctrl.createMoustique));
-router.put('/:id', requireMinRole('technicien'), validate(schema.updateMoustique), asyncHandler(ctrl.updateMoustique));
+router.post('/',   requirePermission('specimens.saisir'), validate(schema.createMoustique), asyncHandler(ctrl.createMoustique));
+router.put('/:id', requirePermission('specimens.saisir'), validate(schema.updateMoustique), asyncHandler(ctrl.updateMoustique));
 
-router.post('/import', requireMinRole('technicien'), annonceLimite, upload.single('file'), asyncHandler(ctrl.importExcel));
-router.delete('/bulk', requireRole('admin'), asyncHandler(ctrl.bulkDeleteMoustiques));
-router.delete('/:id',  requireRole('admin'), asyncHandler(ctrl.deleteMoustique));
+router.post('/import', requirePermission('donnees.importer'), annonceLimite, upload.single('file'), asyncHandler(ctrl.importExcel));
+router.delete('/bulk', requirePermission('donnees.supprimer'), asyncHandler(ctrl.bulkDeleteMoustiques));
+router.delete('/:id',  requirePermission('donnees.supprimer'), asyncHandler(ctrl.deleteMoustique));
 
 module.exports = router;

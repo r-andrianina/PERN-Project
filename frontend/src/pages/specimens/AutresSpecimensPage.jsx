@@ -5,11 +5,11 @@ import { Card, Button, Badge, EmptyState, PageHeader, Spinner, Pagination, DataT
 import { useApiQuery } from '../../hooks';
 import api from '../../api/axios';
 import { taxoLabel } from '../../utils/taxoLabel';
-import useAuthStore from '../../store/authStore';
 import { dialog } from '../../lib/dialog';
 import { toast } from '../../lib/toast';
 import { Bug } from 'lucide-react';
 import { useT, interpolate } from '../../lib/i18n';
+import { usePeut } from '../../hooks/usePeut';
 
 const SEXE_TONE  = { M: 'info', F: 'danger', inconnu: 'default' };
 
@@ -70,8 +70,8 @@ export default function AutresSpecimensPage() {
   ];
 
   const navigate      = useNavigate();
-  const { user }      = useAuthStore();
-  const isAdmin       = user?.role === 'admin';
+  const peut = usePeut();
+  const isAdmin       = peut('donnees.supprimer');
 
   const [page,   setPage]   = useState(1);
   const [search, setSearch] = useState('');
@@ -116,11 +116,11 @@ export default function AutresSpecimensPage() {
         icon={Bug} iconTone="primary"
         title={t('autresSpecimensPage.title')}
         subtitle={t('autresSpecimensPage.subtitle')}
-        actions={
+        actions={peut('specimens.saisir') && (
           <Button icon={Plus} onClick={() => navigate('/specimens/autres/nouveau')}>
             {t('autresSpecimensPage.newSpecimen')}
           </Button>
-        }
+        )}
       />
 
       {/* Filtres */}
@@ -154,7 +154,7 @@ export default function AutresSpecimensPage() {
             icon={Bug}
             title={t('autresSpecimensPage.noSpecimen')}
             description={search ? t('autresSpecimensPage.noResultsSearch') : t('autresSpecimensPage.noneRegistered')}
-            action={{ label: t('autresSpecimensPage.newSpecimen'), icon: Plus, onClick: () => navigate('/specimens/autres/nouveau') }}
+            action={peut('specimens.saisir') ? { label: t('autresSpecimensPage.newSpecimen'), icon: Plus, onClick: () => navigate('/specimens/autres/nouveau') } : undefined}
           />
         ) : (
           <>

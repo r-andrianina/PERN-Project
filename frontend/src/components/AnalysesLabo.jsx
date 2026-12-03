@@ -16,6 +16,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { FlaskConical, Beaker, Clock, CircleAlert, Check } from 'lucide-react';
 import { Card, Badge, Button } from './ui';
 import { useApiQuery } from '../hooks';
+import { usePeut } from '../hooks/usePeut';
 import { getTypeConfig } from '../utils/laboConfig';
 import { useT, interpolate } from '../lib/i18n';
 
@@ -156,13 +157,14 @@ export default function AnalysesLabo({ specimenType, specimenId }) {
     { immediate: Boolean(specimenId) },
   );
 
+  const peut = usePeut();
   const creer = () => navigate(`/labo/nouvelle?specimenType=${specimenType}&specimenId=${specimenId}`);
 
-  const BoutonCreer = (
+  const BoutonCreer = peut('labo.saisir') ? (
     <Button variant="secondary" size="sm" icon={Beaker} onClick={creer}>
       {t('analysesLabo.creerManipulation')}
     </Button>
-  );
+  ) : null;
 
   if (loading) {
     return (

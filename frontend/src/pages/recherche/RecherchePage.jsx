@@ -11,6 +11,7 @@ import {
 import axios from 'axios';
 import api from '../../api/axios';
 import { useFiltreTemporise } from '../../hooks/useFiltreTemporise';
+import { usePeut } from '../../hooks/usePeut';
 import { Card, Badge, Button, EmptyState, PageHeader, Select, DataTable, DatePicker } from '../../components/ui';
 import { STADE_OPTIONS_MOUSTIQUE, formatStade } from '../../utils/stade';
 import { GORGEMENT_OPTIONS, GORGEMENT_OPTIONS_TIQUE, formatGorgement, formatGorgementTique } from '../../utils/gorgement';
@@ -252,6 +253,7 @@ const getResultColumns = (t) => {
 // ── Page ──────────────────────────────────────────────────────
 export default function RecherchePage() {
   const t = useT();
+  const peut = usePeut();
   const typeLabel = getTypeLabel(t);
   const [searchParams, setSearchParams] = useSearchParams();
   const f = useMemo(() => Object.fromEntries(searchParams.entries()), [searchParams]);
@@ -430,9 +432,11 @@ export default function RecherchePage() {
                 </span>
               )}
             </button>
-            <Button variant="secondary" size="sm" icon={Download} disabled={total === 0} onClick={handleExport}>
-              {t('recherchePage.exportExcel')}
-            </Button>
+            {peut('donnees.exporter') && (
+              <Button variant="secondary" size="sm" icon={Download} disabled={total === 0} onClick={handleExport}>
+                {t('recherchePage.exportExcel')}
+              </Button>
+            )}
           </div>
         }
       />

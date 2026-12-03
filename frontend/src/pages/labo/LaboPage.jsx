@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import { Card, Button, Badge, EmptyState, PageHeader, Spinner, Pagination, DataTable } from '../../components/ui';
 import { useApiQuery } from '../../hooks';
+import { usePeut } from '../../hooks/usePeut';
 import { useT } from '../../lib/i18n';
 import { getTypeConfig, getStatutConfig } from '../../utils/laboConfig';
 
@@ -269,6 +270,7 @@ const getColumns = (t) => {
 export default function LaboPage() {
   const t = useT();
   const navigate = useNavigate();
+  const peut = usePeut();
 
   const [page,         setPage]         = useState(1);
   const [statut,       setStatut]       = useState('');
@@ -297,11 +299,11 @@ export default function LaboPage() {
         icon={FlaskConical} iconTone="warning"
         title={t('laboPage.title')}
         subtitle={t('laboPage.subtitle')}
-        actions={
+        actions={peut('labo.saisir') && (
           <Button icon={Plus} onClick={() => navigate('/labo/nouvelle')}>
             {t('laboPage.newManip')}
           </Button>
-        }
+        )}
       />
 
       {/* ── Barre de filtres ── */}
@@ -395,7 +397,7 @@ export default function LaboPage() {
             icon={FlaskConical}
             title={t('laboPage.noManip')}
             description={hasFilter ? t('laboPage.noResultsFilter') : t('laboPage.registerFirst')}
-            action={!hasFilter
+            action={!hasFilter && peut('labo.saisir')
               ? { label: t('laboPage.newManip'), icon: Plus, onClick: () => navigate('/labo/nouvelle') }
               : undefined
             }

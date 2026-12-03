@@ -34,7 +34,7 @@ const {
   nouveauCollecteur, reduireAuxLignesACorriger, nomFichierACorriger,
 } = require('../utils/importLignesACorriger');
 const AppError = require('../utils/AppError');
-const { ROLE_LEVELS } = require('../config/rbac');
+const { peut } = require('../config/rbac');
 
 // ── Bornes d'exécution ───────────────────────────────────────────
 // Toutes exposées ici plutôt que dispersées : ce sont les garde-fous qui font
@@ -146,9 +146,9 @@ function decrireImportAnterieur(precedent) {
   };
 }
 
-/** Forcer le ré-import d'un fichier : superviseur et au-dessus. */
+/** Forcer le ré-import d'un fichier : gestionnaire de données et administrateur. */
 function peutForcerReimport(user) {
-  return (ROLE_LEVELS[user?.role] ?? 0) >= ROLE_LEVELS.superviseur;
+  return peut(user?.role, 'donnees.importer');
 }
 
 /**

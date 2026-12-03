@@ -11,7 +11,7 @@ import { lazy, Suspense } from 'react';
 import { createBrowserRouter, Navigate, useLocation, useSearchParams } from 'react-router-dom';
 import { urlDeConnexion, cheminDeRetour } from '../lib/session';
 import useAuthStore from '../store/authStore';
-import { hasMinRole } from '../lib/roles';
+import { peut } from '../lib/roles';
 import { Spinner } from '../components/ui';
 import RouteErrorBoundary from '../components/RouteErrorBoundary';
 
@@ -82,12 +82,6 @@ const ProtectedRoute = ({ children }) => {
   return children;
 };
 
-const AdminRoute = ({ children }) => {
-  const { token, user } = useAuthStore();
-  if (!token) return <VersConnexion />;
-  if (user?.role !== 'admin') return <Navigate to="/dashboard" replace />;
-  return children;
-};
 
 const PublicRoute = ({ children }) => {
   const token = useAuthStore((s) => s.token);
@@ -96,10 +90,13 @@ const PublicRoute = ({ children }) => {
   return children;
 };
 
-const MinRoleRoute = ({ children, minRole }) => {
+// Garde unique des pages réservées (2026-12-03) : elle demande une
+// permission de lib/roles.js, comme le serveur (requirePermission). Le bouton
+// caché ne suffit pas : l'adresse tapée à la main doit aussi être refusée.
+const PermissionRoute = ({ children, permission }) => {
   const { token, user } = useAuthStore();
-  if (!token) return <Navigate to="/login" replace />;
-  if (!hasMinRole(user?.role, minRole)) return <Navigate to="/dashboard" replace />;
+  if (!token) return <VersConnexion />;
+  if (!peut(user?.role, permission)) return <Navigate to="/dashboard" replace />;
   return children;
 };
 
@@ -119,47 +116,47 @@ const router = createBrowserRouter([
 
       // Projets
       { path: 'projets',                    element: <Suspense fallback={<PageLoader />}><ProjetsPage /></Suspense> },
-      { path: 'projets/nouveau',            element: <MinRoleRoute minRole="chercheur"><Suspense fallback={<PageLoader />}><NouveauProjet /></Suspense></MinRoleRoute> },
+      { path: 'projets/nouveau',            element: <PermissionRoute permission="terrain.gerer"><Suspense fallback={<PageLoader />}><NouveauProjet /></Suspense></PermissionRoute> },
       { path: 'projets/:id',                element: <Suspense fallback={<PageLoader />}><ProjetDetail /></Suspense> },
 
       // Missions
       { path: 'missions',                   element: <Suspense fallback={<PageLoader />}><MissionsPage /></Suspense> },
-      { path: 'missions/nouvelle',          element: <Suspense fallback={<PageLoader />}><NouvelleMission /></Suspense> },
+      { path: 'missions/nouvelle',          element: <PermissionRoute permission="terrain.gerer"><Suspense fallback={<PageLoader />}><NouvelleMission /></Suspense></PermissionRoute> },
       { path: 'missions/:id',               element: <Suspense fallback={<PageLoader />}><MissionDetail /></Suspense> },
 
       // Hôtes
       { path: 'hotes',                      element: <Suspense fallback={<PageLoader />}><HotesPage /></Suspense> },
-      { path: 'hotes/nouveau',              element: <Suspense fallback={<PageLoader />}><NouvelHote /></Suspense> },
+      { path: 'hotes/nouveau',              element: <PermissionRoute permission="specimens.saisir"><Suspense fallback={<PageLoader />}><NouvelHote /></Suspense></PermissionRoute> },
       { path: 'hotes/:id',                  element: <Suspense fallback={<PageLoader />}><HoteDetail /></Suspense> },
 
       // Recherche / explorer
-      { path: 'recherche',                  element: <Suspense fallback={<PageLoader />}><RecherchePage /></Suspense> },
+      { path: 'recherche',                  element: <PermissionRoute permission="donnees.explorer"><Suspense fallback={<PageLoader />}><RecherchePage /></Suspense></PermissionRoute> },
       { path: 'carte',                      element: <Suspense fallback={<PageLoader />}><CartePage /></Suspense> },
-      { path: 'import',                     element: <Suspense fallback={<PageLoader />}><ImportPage /></Suspense> },
+      { path: 'import',                     element: <PermissionRoute permission="donnees.importer"><Suspense fallback={<PageLoader />}><ImportPage /></Suspense></PermissionRoute> },
       { path: 'notifications',              element: <Suspense fallback={<PageLoader />}><NotificationsPage /></Suspense> },
 
       // Spécimens
       { path: 'specimens/moustiques',         element: <Suspense fallback={<PageLoader />}><MoustiquesPage /></Suspense> },
-      { path: 'specimens/moustiques/nouveau', element: <Suspense fallback={<PageLoader />}><NouveauMoustique /></Suspense> },
+      { path: 'specimens/moustiques/nouveau', element: <PermissionRoute permission="specimens.saisir"><Suspense fallback={<PageLoader />}><NouveauMoustique /></Suspense></PermissionRoute> },
       { path: 'specimens/moustiques/:id',     element: <Suspense fallback={<PageLoader />}><MoustiqueDetail /></Suspense> },
       { path: 'specimens/tiques',             element: <Suspense fallback={<PageLoader />}><TiquesPage /></Suspense> },
-      { path: 'specimens/tiques/nouveau',     element: <Suspense fallback={<PageLoader />}><NouveauTique /></Suspense> },
+      { path: 'specimens/tiques/nouveau',     element: <PermissionRoute permission="specimens.saisir"><Suspense fallback={<PageLoader />}><NouveauTique /></Suspense></PermissionRoute> },
       { path: 'specimens/tiques/:id',         element: <Suspense fallback={<PageLoader />}><TiqueDetail /></Suspense> },
       { path: 'specimens/puces',              element: <Suspense fallback={<PageLoader />}><PucesPage /></Suspense> },
-      { path: 'specimens/puces/nouveau',      element: <Suspense fallback={<PageLoader />}><NouveauPuce /></Suspense> },
+      { path: 'specimens/puces/nouveau',      element: <PermissionRoute permission="specimens.saisir"><Suspense fallback={<PageLoader />}><NouveauPuce /></Suspense></PermissionRoute> },
       { path: 'specimens/puces/:id',          element: <Suspense fallback={<PageLoader />}><PuceDetail /></Suspense> },
       { path: 'specimens/autres',             element: <Suspense fallback={<PageLoader />}><AutresSpecimensPage /></Suspense> },
-      { path: 'specimens/autres/nouveau',     element: <Suspense fallback={<PageLoader />}><NouvelAutreSpecimen /></Suspense> },
+      { path: 'specimens/autres/nouveau',     element: <PermissionRoute permission="specimens.saisir"><Suspense fallback={<PageLoader />}><NouvelAutreSpecimen /></Suspense></PermissionRoute> },
       { path: 'specimens/autres/:id',         element: <Suspense fallback={<PageLoader />}><AutreSpecimenDetail /></Suspense> },
 
       // Laboratoire
       { path: 'labo',          element: <Suspense fallback={<PageLoader />}><LaboPage /></Suspense> },
-      { path: 'labo/nouvelle', element: <Suspense fallback={<PageLoader />}><NouvelleManipulation /></Suspense> },
+      { path: 'labo/nouvelle', element: <PermissionRoute permission="labo.saisir"><Suspense fallback={<PageLoader />}><NouvelleManipulation /></Suspense></PermissionRoute> },
       { path: 'labo/:id',      element: <Suspense fallback={<PageLoader />}><ManipulationDetail /></Suspense> },
 
       // Administration
-      { path: 'utilisateurs',   element: <AdminRoute><Suspense fallback={<PageLoader />}><UtilisateursPage /></Suspense></AdminRoute> },
-      { path: 'admin/presence', element: <MinRoleRoute minRole="superviseur"><Suspense fallback={<PageLoader />}><AdminPresencePage /></Suspense></MinRoleRoute> },
+      { path: 'utilisateurs',   element: <PermissionRoute permission="administration"><Suspense fallback={<PageLoader />}><UtilisateursPage /></Suspense></PermissionRoute> },
+      { path: 'admin/presence', element: <PermissionRoute permission="administration"><Suspense fallback={<PageLoader />}><AdminPresencePage /></Suspense></PermissionRoute> },
 
       // Dictionnaire de données
       { path: 'dictionnaire',                        element: <Suspense fallback={<PageLoader />}><DictionnairePage /></Suspense> },
@@ -170,7 +167,7 @@ const router = createBrowserRouter([
       { path: 'dictionnaire/types-environnement',    element: <Suspense fallback={<PageLoader />}><TypesEnvironnementPage /></Suspense> },
       { path: 'dictionnaire/types-habitat',          element: <Suspense fallback={<PageLoader />}><TypesHabitatPage /></Suspense> },
       { path: 'dictionnaire/personnel',              element: <Suspense fallback={<PageLoader />}><PersonnelPage /></Suspense> },
-      { path: 'dictionnaire/audit-logs',             element: <Suspense fallback={<PageLoader />}><AuditLogsPage /></Suspense> },
+      { path: 'dictionnaire/audit-logs',             element: <PermissionRoute permission="administration"><Suspense fallback={<PageLoader />}><AuditLogsPage /></Suspense></PermissionRoute> },
       { path: 'dictionnaire/types-autre-specimen',   element: <Suspense fallback={<PageLoader />}><TypesAutreSpecimenPage /></Suspense> },
       { path: 'dictionnaire/pathogenes-cibles',      element: <Suspense fallback={<PageLoader />}><PathogenesCiblesPage /></Suspense> },
     ],

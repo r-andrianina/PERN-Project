@@ -3,7 +3,7 @@
 
 const jwt    = require('jsonwebtoken');
 const prisma = require('../config/prisma');
-const { ROLE_LEVELS, BYPASS_ROLES } = require('../config/rbac');
+const { ROLE_LEVELS, BYPASS_ROLES, PERMISSIONS, peut } = require('../config/rbac');
 
 // =============================================================
 //  RÉVOCATION DE SESSION (B2)
@@ -141,6 +141,24 @@ const requireMinRole = (roleMinimum) => (req, res, next) => {
   next();
 };
 
+// Guard : autorise si le rôle détient la permission (config/rbac.js PERMISSIONS).
+// Une permission inconnue lève dès le chargement des routes : une faute de
+// frappe refuserait sinon l'accès à tout le monde, sans autre signe.
+const requirePermission = (permission) => {
+  if (!PERMISSIONS[permission]) throw new Error(`Permission inconnue : ${permission}`);
+  return (req, res, next) => {
+    if (!req.user) return res.status(401).json({ error: 'Non authentifié' });
+    if (!peut(req.user.role, permission)) {
+      return res.status(403).json({
+        error: "Accès interdit — votre rôle ne permet pas cette action",
+        permission,
+        votre_role: req.user.role,
+      });
+    }
+    next();
+  };
+};
+
 // =============================================================
 //  CONTRÔLE D'ACCÈS PAR TYPE DE SPÉCIMEN
 //
@@ -195,4 +213,9 @@ const checkSpecimenAccess = (type) => async (req, res, next) => {
 // Invalidation du cache pour un utilisateur (appelée après updateSpecimenAccess).
 const invalidateSpecimenCache = (userId) => _specimenCache.delete(userId);
 
-module.exports = { verifyToken, verifyTokenSSE, requireRole, requireMinRole, checkSpecimenAccess, invalidateSpecimenCache, invalidateUserStatus };
+// Tests d'intégration : la base est vidée avec RESTART IDENTITY, donc un même
+// id désigne un autre compte au test suivant — sans cette purge, il hériterait
+// du rôle mis en cache pour le précédent.
+const viderCachesAuth = () => { _userStatusCache.clear(); _specimenCache.clear(); };
+
+module.exports = { verifyToken, verifyTokenSSE, requireRole, requireMinRole, requirePermission, checkSpecimenAccess, invalidateSpecimenCache, invalidateUserStatus, viderCachesAuth };

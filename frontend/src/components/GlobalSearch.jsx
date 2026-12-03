@@ -9,6 +9,7 @@ import { createPortal } from 'react-dom';
 import api from '../api/axios';
 import { useT } from '../lib/i18n';
 import useAuthStore from '../store/authStore';
+import { canBypass, peut } from '../lib/roles';
 import SpecimenIcon from './SpecimenIcon';
 import { taxoLabel } from '../utils/taxoLabel';
 
@@ -163,8 +164,8 @@ export default function GlobalSearch() {
     setLoading(true);
     setSearchError(false);
     try {
-      const autorises = user?.role === 'admin' ? ['moustique','tique','puce'] : (user?.specimensAutorises || []);
-      const wantSpecimens = scope === 'all' || scope === 'specimens';
+      const autorises = canBypass(user?.role) ? ['moustique','tique','puce'] : (user?.specimensAutorises || []);
+      const wantSpecimens = (scope === 'all' || scope === 'specimens') && peut(user?.role, 'donnees.explorer');
       const wantMissions  = scope === 'all' || scope === 'missions';
       const wantProjets   = scope === 'all' || scope === 'projets';
       // Quand la recherche est restreinte à un seul type, on affiche davantage de résultats
@@ -407,7 +408,7 @@ export default function GlobalSearch() {
             )}
 
             {/* Voir tout dans la recherche */}
-            {hasResults && query.length >= 2 && (
+            {hasResults && query.length >= 2 && peut(user?.role, 'donnees.explorer') && (
               <div className="px-4 pt-2 pb-1 border-t border-border mt-1">
                 <button onClick={() => { navigate(`/recherche?search=${encodeURIComponent(query)}`); setOpen(false); }}
                   className="flex items-center gap-1.5 text-xs text-primary hover:underline font-medium">

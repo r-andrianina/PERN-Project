@@ -7,6 +7,7 @@ const request  = require('supertest');
 const prisma   = require('../../src/config/prisma');
 const app      = require('../../src/app');
 const { importLimiter, analyseLimiter } = require('../../src/middlewares/rateLimiter');
+const { viderCachesAuth } = require('../../src/middlewares/auth.middleware');
 
 const MDP_TEST = 'TestIntegr8!';
 
@@ -35,6 +36,7 @@ async function resetBase() {
       users
     RESTART IDENTITY CASCADE
   `);
+  viderCachesAuth();
 }
 
 /**

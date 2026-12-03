@@ -2,6 +2,8 @@
 // carte, recherche, tableau de bord.
 //
 // Contexte (2026-09-16) : ces trois-là ne filtraient que par TYPE de spécimen.
+// (2026-12-03 : l’utilisateur cloisonné est désormais un opérateur de saisie —
+// code technicien —, le gestionnaire de données voyant tous les projets.)
 // Un chercheur affecté à un seul projet voyait les coordonnées GPS de tous les
 // pièges de l'institut sur la carte, retrouvait et exportait n'importe quel
 // spécimen par la recherche, et lisait des totaux à l'échelle de l'institut.
@@ -19,7 +21,6 @@
 // cloisonnement.
 
 const bcrypt  = require('bcryptjs');
-const ExcelJS = require('exceljs');
 const {
   resetBase, seedReferentiel, connecter, MDP_TEST,
   prisma, app, request,
@@ -66,7 +67,7 @@ beforeEach(async () => {
       nom: 'Test', prenom: 'Chercheur',
       email: 'chercheur@test.local',
       passwordHash: await bcrypt.hash(MDP_TEST, 10),
-      role: 'chercheur', actif: true,
+      role: 'technicien', actif: true,
       specimensAutorises: ['moustique', 'tique', 'puce'],
     },
   });
@@ -115,30 +116,14 @@ describe('Recherche', () => {
     expect(r.body.items.map((s) => s.idTerrain)).toEqual(['AAA_1']);
   });
 
-  it('cloisonne aussi l’export Excel', async () => {
-    // L’export partage le filtre de la liste (whereDuType). S’il avait gardé sa propre
-    // requête, le filtre aurait pu être posé sur la liste et oublié ici — la
-    // fuite la plus discrète, puisqu’elle sort en fichier.
-    //
-    // Le classeur est RÉELLEMENT ouvert : une première version comparait le
-    // corps de la réponse à une chaîne, mais supertest ne remplit pas `text`
-    // pour une réponse binaire — l’assertion passait donc même sans
-    // cloisonnement, et ne prouvait rien. Vérifié par mutation.
-    const r = await request(app)
-      .get('/api/v1/recherche/specimens/export')
-      .set('Authorization', `Bearer ${jetonChercheur}`)
-      .buffer(true)
-      .parse((res, cb) => { const m = []; res.on('data', (c) => m.push(c)); res.on('end', () => cb(null, Buffer.concat(m))); });
+  it('refuse l’export à un opérateur de saisie', async () => {
+    // 2026-12-03 : l’export est réservé aux gestionnaires de données, qui
+    // voient tous les projets. Aucun rôle cloisonné ne peut plus exporter ; le
+    // filtre de projet de l’export reste en place, mais c’est désormais ce
+    // refus qui empêche la fuite par fichier.
+    const r = await lire('/api/v1/recherche/specimens/export', jetonChercheur);
 
-    expect(r.status).toBe(200);
-
-    const wb = new ExcelJS.Workbook();
-    await wb.xlsx.load(r.body);
-    const cellules = [];
-    wb.worksheets[0].eachRow((row) => row.eachCell((c) => cellules.push(String(c.value ?? ''))));
-
-    expect(cellules).toContain('AAA_1');
-    expect(cellules).not.toContain('BBB_1');
+    expect(r.status).toBe(403);
   });
 
   it('CONTRE-ÉPREUVE : l’admin retrouve les deux', async () => {
@@ -189,7 +174,26 @@ describe('Tableau de bord', () => {
 });
 
 // ---------------------------------------------------------------------------
-describe('Chercheur sans aucun projet', () => {
+describe('Gestionnaire de données', () => {
+  it('voit tous les projets sans en être membre', async () => {
+    await prisma.user.create({
+      data: {
+        nom: 'Test', prenom: 'Gestionnaire',
+        email: 'gestion@test.local',
+        passwordHash: await bcrypt.hash(MDP_TEST, 10),
+        role: 'chercheur', actif: true,
+        specimensAutorises: [],
+      },
+    });
+    const jeton = await connecter('gestion@test.local');
+
+    const r = await lire('/api/v1/recherche/specimens', jeton);
+    expect(r.body.items.map((x) => x.idTerrain).sort()).toEqual(['AAA_1', 'BBB_1']);
+  });
+});
+
+// ---------------------------------------------------------------------------
+describe('Opérateur sans aucun projet', () => {
   it('ne voit rien, plutôt que tout', async () => {
     // Le cas qui se retourne le plus facilement : une liste VIDE de projets
     // accessibles ne doit jamais être lue comme « aucun filtre ». C'est aussi
@@ -199,7 +203,7 @@ describe('Chercheur sans aucun projet', () => {
         nom: 'Test', prenom: 'Orphelin',
         email: 'orphelin@test.local',
         passwordHash: await bcrypt.hash(MDP_TEST, 10),
-        role: 'chercheur', actif: true,
+        role: 'technicien', actif: true,
         specimensAutorises: ['moustique', 'tique', 'puce'],
       },
     });

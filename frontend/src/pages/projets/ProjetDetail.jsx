@@ -9,8 +9,8 @@ import api from '../../api/axios';
 import { Card, Badge, EmptyState, Spinner, Breadcrumb, Button } from '../../components/ui';
 import FormField from '../../components/FormField';
 import AutocompleteUser from '../../components/AutocompleteUser';
-import useAuthStore from '../../store/authStore';
-import { hasMinRole, roleLabel, ROLE_COLORS } from '../../lib/roles';
+import { roleLabel, ROLE_COLORS } from '../../lib/roles';
+import { usePeut } from '../../hooks/usePeut';
 import { toast } from '../../lib/toast';
 import { dialog } from '../../lib/dialog';
 import { useT, interpolate } from '../../lib/i18n';
@@ -164,7 +164,6 @@ export default function ProjetDetail() {
   const t = useT();
   const { id }       = useParams();
   const navigate      = useNavigate();
-  const { user: me } = useAuthStore();
 
   const [projet,        setProjet]        = useState(null);
   const [loadError,     setLoadError]     = useState(null);
@@ -178,9 +177,10 @@ export default function ProjetDetail() {
   const [deleting,      setDeleting]      = useState(false);
   const [editForm,      setEditForm]      = useState({});
 
-  const canManageMembres = hasMinRole(me?.role, 'superviseur');
-  const canEdit           = hasMinRole(me?.role, 'chercheur'); // aligné sur PUT /projets/:id
-  const isAdmin            = me?.role === 'admin';             // aligné sur DELETE /projets/:id
+  const peut = usePeut();
+  const canManageMembres = peut('projets.membres');
+  const canEdit          = peut('terrain.gerer');     // aligné sur PUT /projets/:id
+  const isAdmin          = peut('donnees.supprimer'); // aligné sur DELETE /projets/:id
 
   useEffect(() => {
     setLoadError(null);

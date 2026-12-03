@@ -10,14 +10,24 @@ import { toast } from '../../lib/toast';
 import { dialog } from '../../lib/dialog';
 import { Card, DataTable, Pagination, Select } from '../../components/ui';
 import { useT, interpolate } from '../../lib/i18n';
-import { roleLabel, roleDescription, ROLE_COLORS } from '../../lib/roles';
+import { roleLabel, roleDescription, ROLE_COLORS, canBypass, getRolesAttribuables } from '../../lib/roles';
 import { useSse } from '../../lib/sseHooks';
 import LienMotDePasseModal from './LienMotDePasseModal';
+import MatriceDroits from '../../components/MatriceDroits';
 
 // ── Constantes ────────────────────────────────────────────────
+// Tous les codes (filtre, couleurs) ; seuls les rôles attribuables sont
+// proposés à l'affectation — « superviseur » n'apparaît que sur un compte qui
+// le porte encore.
 const ROLE_VALUES = ['admin', 'superviseur', 'chercheur', 'technicien', 'lecteur'];
-const getRoles = () => ROLE_VALUES.map((value) => ({ value, label: roleLabel(value), color: ROLE_COLORS[value] }));
-const roleInfo = () => Object.fromEntries(getRoles().map((r) => [r.value, r]));
+const roleOption = (value) => ({ value, label: roleLabel(value), color: ROLE_COLORS[value] });
+const getRoles = () => getRolesAttribuables().map(roleOption);
+const roleInfo = () => Object.fromEntries(ROLE_VALUES.map((v) => [v, roleOption(v)]));
+const optionsRole = (actuel) => {
+  const liste = getRoles();
+  if (actuel && !liste.some((r) => r.value === actuel)) liste.push(roleOption(actuel));
+  return liste.map((r) => ({ value: r.value, label: r.label }));
+};
 
 const getSpecimens = (t) => [
   { value: 'moustique', label: t('specimenTypes.moustique'), color: 'bg-specimen-moustique/10 text-specimen-moustique border-specimen-moustique/20' },
@@ -225,7 +235,6 @@ function UserModal({ user, onClose, onSaved }) {
 // ── PAGE PRINCIPALE ────────────────────────────────────────────
 export default function UtilisateursPage() {
   const t = useT();
-  const roles = getRoles();
   const specimens = getSpecimens(t);
   const { user: me } = useAuthStore();
 
@@ -366,7 +375,7 @@ export default function UtilisateursPage() {
           wrapperClassName="inline-block"
           buttonClassName={`w-full flex items-center justify-between gap-1 text-left text-xs font-semibold pl-2.5 pr-2 py-1.5 rounded-full border transition-colors focus:outline-none focus:ring-2 focus:ring-primary-300 ${roleInfo()[u.role]?.color || 'bg-surface-3 text-fg-muted border-border-strong'}`}
           chevronClassName="text-current opacity-70"
-          options={roles.map((r) => ({ value: r.value, label: r.label }))}
+          options={optionsRole(u.role)}
         />
       ),
     },
@@ -377,7 +386,7 @@ export default function UtilisateursPage() {
       hidden: 'hidden lg:table-cell',
       render: (u) => (
         <div className="flex gap-1 flex-wrap">
-          {(u.role === 'admin' || u.role === 'superviseur') ? (
+          {canBypass(u.role) ? (
             <span className="text-xs text-fg-subtle italic">{t('utilisateursPage.allSpecimens')}</span>
           ) : (u.specimensAutorises || []).length === 0 ? (
             <span className="text-xs text-danger">{t('utilisateursPage.noSpecimens')}</span>
@@ -432,7 +441,7 @@ export default function UtilisateursPage() {
               className="p-2.5 min-w-[44px] min-h-[44px] flex items-center justify-center text-fg-subtle hover:text-primary-600 hover:bg-primary-50 rounded-lg transition-colors">
               <Edit2 size={14} />
             </button>
-            {u.role !== 'admin' && u.role !== 'superviseur' && (
+            {!canBypass(u.role) && (
               <button onClick={() => setModal({ type: 'specimens', user: u })} title={t('utilisateursPage.gererAccesSpecimens')}
                 className="p-2.5 min-w-[44px] min-h-[44px] flex items-center justify-center text-fg-subtle hover:text-specimen-moustique hover:bg-specimen-moustique/10 rounded-lg transition-colors">
                 <ShieldCheck size={14} />
@@ -452,7 +461,7 @@ export default function UtilisateursPage() {
         );
       },
     },
-  ], [me?.id, toggleActif, changeRole, remove, setModal, t, roles, specimens]);
+  ], [me?.id, toggleActif, changeRole, remove, setModal, t, specimens]);
 
   return (
     <div className="max-w-screen-2xl space-y-6">
@@ -471,14 +480,16 @@ export default function UtilisateursPage() {
       </div>
 
       {/* Stats cards */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+      <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3">
         {[
           { label: t('utilisateursPage.statTotal'),        value: stats.total,        icon: Users,       bg: 'bg-surface-2',        text: 'text-gray-600'        },
           { label: t('utilisateursPage.statActifs'),       value: stats.actifs,       icon: UserCheck,   bg: 'bg-success/10',       text: 'text-success'         },
           { label: t('utilisateursPage.statEnAttente'),    value: stats.enAttente,    icon: Clock,       bg: 'bg-warning/10',       text: 'text-warning'         },
           { label: t('utilisateursPage.statAdmins'),       value: stats.admins,       icon: ShieldCheck, bg: 'bg-role-admin/10',    text: 'text-role-admin'      },
-          { label: t('utilisateursPage.statSuperviseurs'), value: stats.superviseurs, icon: ShieldCheck, bg: 'bg-purple-50',        text: 'text-purple-700'      },
-          { label: t('utilisateursPage.statChercheurs'),   value: stats.chercheurs,   icon: Users,       bg: 'bg-role-chercheur/10',text: 'text-role-chercheur'  },
+          // Gestionnaires : l'ancien rôle superviseur compte avec eux (mêmes droits).
+          { label: t('utilisateursPage.statGestionnaires'), value: (stats.chercheurs ?? 0) + (stats.superviseurs ?? 0), icon: Users, bg: 'bg-role-chercheur/10', text: 'text-role-chercheur' },
+          { label: t('utilisateursPage.statOperateurs'),    value: stats.techniciens ?? 0, icon: Users, bg: 'bg-role-terrain/10', text: 'text-role-terrain' },
+          { label: t('utilisateursPage.statVisiteurs'),     value: stats.lecteurs ?? 0,    icon: Users, bg: 'bg-surface-2',       text: 'text-fg-muted' },
         ].map(({ label, value, icon: Icon, bg, text }) => (
           <div key={label} className={`card p-4 flex items-center gap-3 ${bg}`}>
             <Icon size={20} className={text} />
@@ -515,7 +526,7 @@ export default function UtilisateursPage() {
                     value={u.role} onChange={(val) => changeRole(u, val)}
                     wrapperClassName="w-32"
                     buttonClassName="w-full flex items-center justify-between gap-1 text-left text-xs px-2 py-1.5 rounded-lg border border-border-strong bg-surface text-fg transition-colors focus:outline-none focus:ring-2 focus:ring-primary-300"
-                    options={roles.map((r) => ({ value: r.value, label: r.label }))}
+                    options={optionsRole(u.role)}
                   />
                   <button onClick={() => toggleActif(u)}
                     className="flex items-center gap-1.5 px-3 py-1.5 bg-success hover:brightness-110 text-white text-xs font-semibold rounded-lg transition-colors">
@@ -576,7 +587,7 @@ export default function UtilisateursPage() {
           )}
         </div>
         <Select value={filterRole} onChange={setFilterRole} wrapperClassName="w-44 flex-shrink-0"
-          options={[{ value: '', label: t('utilisateursPage.allRoles') }, ...roles.map((r) => ({ value: r.value, label: r.label }))]}
+          options={[{ value: '', label: t('utilisateursPage.allRoles') }, ...ROLE_VALUES.map((v) => ({ value: v, label: roleLabel(v) }))]}
         />
         <Select value={filterActif} onChange={setFilterActif} wrapperClassName="w-44 flex-shrink-0"
           options={[{ value: '', label: t('utilisateursPage.allStatuses') }, { value: 'actifs', label: t('utilisateursPage.actifsOnly') }, { value: 'attente', label: t('utilisateursPage.enAttente') }]}
@@ -602,6 +613,8 @@ export default function UtilisateursPage() {
           onLimitChange={(n) => { setLimit(n); setPage(1); }}
         />
       </Card>
+
+      <MatriceDroits />
 
       {/* Modals */}
       {modal?.type === 'create' && <UserModal onClose={closeModal} onSaved={onSaved} />}

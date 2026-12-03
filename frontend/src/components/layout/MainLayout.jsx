@@ -19,7 +19,7 @@ import ChangePasswordModal from '../ChangePasswordModal';
 import Footer from './Footer';
 import Clock from './Clock';
 import { useT } from '../../lib/i18n';
-import { canBypass, hydrateRbac, ROLE_TONE as ROLE_TONE_MAP } from '../../lib/roles';
+import { canBypass, hydrateRbac, peut, roleLabel, ROLE_TONE as ROLE_TONE_MAP } from '../../lib/roles';
 
 const ROLE_TONE = {
   ...ROLE_TONE_MAP,
@@ -86,7 +86,7 @@ export default function MainLayout() {
   // on gère (Données, Administration).
   const NAV_ITEMS = [
     { path: '/dashboard',    label: t('nav.dashboard'),    icon: LayoutDashboard },
-    { path: '/recherche',    label: t('nav.explorer'),     icon: Search          },
+    { path: '/recherche',    label: t('nav.explorer'),     icon: Search,         permission: 'donnees.explorer' },
     { path: '/carte',        label: t('nav.carte'),        icon: Map             },
   ];
 
@@ -96,7 +96,7 @@ export default function MainLayout() {
   ];
 
   const DONNEES_ITEMS = [
-    { path: '/import',       label: t('nav.import'),       icon: Upload          },
+    { path: '/import',       label: t('nav.import'),       icon: Upload,         permission: 'donnees.importer' },
     { path: '/dictionnaire', label: t('nav.dictionnaire'), icon: BookOpen        },
   ];
 
@@ -106,6 +106,10 @@ export default function MainLayout() {
     { path: '/specimens/puces',      label: t('nav.puces'),      type: 'puce'      },
     { path: '/specimens/autres',     label: t('nav.autres'),     type: 'autre'     },
   ];
+  // Une entrée sans permission est visible de tous ; sinon, seulement des
+  // rôles qui la détiennent (même table que le serveur).
+  const visible = (item) => !item.permission || peut(user?.role, item.permission);
+
   const specimensVisibles = SPECIMEN_ITEMS.filter(({ type }) =>
     canBypass(user?.role) || (user?.specimensAutorises || []).includes(type)
   );
@@ -155,7 +159,7 @@ export default function MainLayout() {
 
         {/* Navigation */}
         <nav className="flex-1 px-3 py-4 overflow-y-auto space-y-0.5">
-          {NAV_ITEMS.map((item) => (
+          {NAV_ITEMS.filter(visible).map((item) => (
             <NavItem key={item.path} to={item.path} label={item.label} icon={item.icon} onClick={closeSidebar} />
           ))}
 
@@ -195,16 +199,14 @@ export default function MainLayout() {
           <NavItem to="/labo" label={t('nav.manipulationsLabo')} icon={Microscope} iconColorIdle="text-warning" onClick={closeSidebar} />
 
           <NavSection>{t('nav.donnees')}</NavSection>
-          {DONNEES_ITEMS.map((item) => (
+          {DONNEES_ITEMS.filter(visible).map((item) => (
             <NavItem key={item.path} to={item.path} label={item.label} icon={item.icon} onClick={closeSidebar} />
           ))}
 
-          {canBypass(user?.role) && (
+          {peut(user?.role, 'administration') && (
             <>
               <NavSection>{t('nav.admin')}</NavSection>
-              {user?.role === 'admin' && (
-                <NavUtilisateurs onClick={closeSidebar} />
-              )}
+              <NavUtilisateurs onClick={closeSidebar} />
               <NavItem to="/admin/presence" label={t('nav.presence')} icon={Radio}
                 iconColorIdle="text-success" onClick={closeSidebar} />
             </>
@@ -219,7 +221,7 @@ export default function MainLayout() {
             </div>
             <div className="flex-1 min-w-0">
               <p className="text-sm font-medium text-fg truncate">{user?.prenom} {user?.nom}</p>
-              <Badge tone={ROLE_TONE[user?.role] ?? 'default'} size="xs" className="mt-0.5">{user?.role}</Badge>
+              <Badge tone={ROLE_TONE[user?.role] ?? 'default'} size="xs" className="mt-0.5">{roleLabel(user?.role)}</Badge>
             </div>
             <button onClick={() => setShowPasswordModal(true)} title={t('nav.changePassword')}
               className="p-1.5 min-w-[44px] min-h-[44px] flex items-center justify-center text-fg-subtle hover:text-primary hover:bg-primary/10 rounded-lg transition-colors">

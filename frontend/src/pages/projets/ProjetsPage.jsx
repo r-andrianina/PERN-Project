@@ -1,15 +1,14 @@
 import { Link, useNavigate } from 'react-router-dom';
 import { FolderOpen, Plus, ChevronRight, Users } from 'lucide-react';
-import useAuthStore from '../../store/authStore';
 import { Card, Badge, Button, EmptyState, PageHeader, Spinner } from '../../components/ui';
 import { useApiQuery } from '../../hooks';
-import { hasMinRole } from '../../lib/roles';
+import { usePeut } from '../../hooks/usePeut';
 import { useT, interpolate } from '../../lib/i18n';
 
 export default function ProjetsPage() {
   const t = useT();
   const STATUT_TONE  = { actif: 'success', termine: 'default', suspendu: 'warning' };
-  const { user } = useAuthStore();
+  const peut = usePeut();
   const navigate = useNavigate();
   const { data, loading: isLoading } = useApiQuery('/projets', { select: (r) => r.projets ?? [] });
   const projets = data ?? [];
@@ -20,7 +19,7 @@ export default function ProjetsPage() {
         icon={FolderOpen} iconTone="primary"
         title={t('projetsPage.title')} subtitle={interpolate(t('projetsPage.subtitle'), { n: projets.length })}
         actions={
-          hasMinRole(user?.role, 'chercheur') && (
+          peut('terrain.gerer') && (
             <Button icon={Plus} onClick={() => navigate('/projets/nouveau')}>{t('projetsPage.newProject')}</Button>
           )
         }
@@ -29,7 +28,7 @@ export default function ProjetsPage() {
       {isLoading ? <Spinner.Block /> : projets.length === 0 ? (
         <EmptyState
           icon={FolderOpen} title={t('projetsPage.noProjectYet')}
-          action={hasMinRole(user?.role, 'chercheur') ? { label: t('projetsPage.createFirst'), icon: Plus, onClick: () => navigate('/projets/nouveau') } : undefined}
+          action={peut('terrain.gerer') ? { label: t('projetsPage.createFirst'), icon: Plus, onClick: () => navigate('/projets/nouveau') } : undefined}
         />
       ) : (
         <div className="space-y-3">

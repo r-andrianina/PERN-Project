@@ -6,7 +6,7 @@ const multer       = require('multer');
 const path         = require('path');
 const AppError     = require('../../utils/AppError');
 const { MAX_FICHIER_OCTETS } = require('../../utils/excelGuards');
-const { verifyToken, requireMinRole } = require('../../middlewares/auth.middleware');
+const { verifyToken, requirePermission } = require('../../middlewares/auth.middleware');
 const { importLimiter } = require('../../middlewares/rateLimiter');
 const asyncHandler = require('../../middlewares/asyncHandler');
 const ctrl         = require('../../controllers/personnel.controller');
@@ -37,7 +37,7 @@ const router = express.Router();
 // refusé depuis le formulaire de mission. L'import en masse, qui peut
 // réécrire des dizaines de fiches, est réservé aux superviseurs.
 router.post('/import',
-  verifyToken, requireMinRole('superviseur'), importLimiter, annonceLimite,
+  verifyToken, requirePermission('dictionnaire.gerer'), importLimiter, annonceLimite,
   upload.single('file'), asyncHandler(ctrl.importExcel));
 
 router.use(buildSimpleRouter(ctrl));
