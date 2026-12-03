@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { Eye, EyeOff, AlertCircle, WifiOff, RotateCw, HelpCircle } from 'lucide-react';
+import { Eye, EyeOff, AlertCircle, WifiOff, RotateCw } from 'lucide-react';
+import DemandeReinit from './DemandeReinit';
 import useAuthStore from '../../store/authStore';
 import { Spinner } from '../../components/ui';
 import { useT } from '../../lib/i18n';
@@ -100,19 +101,14 @@ export default function LoginPage() {
                   {showPass ? <EyeOff size={16} /> : <Eye size={16} />}
                 </button>
               </div>
-              {showForgot && (
-                <div className="p-3 bg-info/10 border border-info/20 rounded-xl flex items-start gap-2.5">
-                  <HelpCircle size={15} className="text-info flex-shrink-0 mt-0.5" />
-                  <p className="text-xs text-fg-muted leading-relaxed">
-                    {t('loginPage.forgotHint')}
-                  </p>
-                </div>
-              )}
             </div>
             <button type="submit" disabled={isLoading} className="btn-primary w-full justify-center mt-2">
               {isLoading ? <><Spinner size={15} /> {t('loginPage.submitting')}</> : t('loginPage.submit')}
             </button>
           </form>
+
+          {/* Hors du formulaire de connexion : un <form> ne peut pas en contenir un autre. */}
+          {showForgot && <DemandeReinit emailInitial={form.email} inputCls={inputCls} />}
 
           <p className="text-center text-xs text-fg-subtle mt-5">
             {t('loginPage.noAccount')}{' '}

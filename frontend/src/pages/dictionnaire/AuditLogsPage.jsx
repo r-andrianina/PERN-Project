@@ -16,6 +16,10 @@ const ACTION_TONE = {
   // doit ressortir visuellement autant qu'une suppression.
   LOGIN:        'primary',
   LOGIN_FAILED: 'danger',
+  // Mot de passe par lien à usage unique.
+  PASSWORD_RESET_REQUESTED: 'warning',
+  PASSWORD_LINK_CREATED:    'info',
+  PASSWORD_SET_BY_LINK:     'primary',
 };
 
 const ENTITIES = [

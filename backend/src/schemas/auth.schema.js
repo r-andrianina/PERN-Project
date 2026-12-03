@@ -30,7 +30,8 @@ const createUser = z.object({
   nom:               z.string().trim().min(1).max(100),
   prenom:            z.string().trim().min(1).max(100),
   email:             emailStr,
-  password:          passwordStr,
+  // Facultatif : absent, le compte reçoit un lien d'activation (2026-12-02).
+  password:          passwordStr.optional(),
   role:              roleEnum.default('lecteur'),
   actif:             z.boolean().default(true),
   specimensAutorises: specimensEnum.default(DEFAULT_SPECIMEN_ACCESS),
@@ -56,13 +57,17 @@ const updateSpecimens = z.object({
   specimensAutorises: specimensEnum,
 });
 
-const resetPassword = z.object({
-  password: passwordStr,
-});
-
 const changePassword = z.object({
   currentPassword: z.string().min(1, 'Mot de passe actuel requis'),
   newPassword:     passwordStr,
 });
 
-module.exports = { login, register, createUser, updateUser, activateUser, updateSpecimens, resetPassword, changePassword };
+// Mot de passe par lien à usage unique (2026-12-02).
+const demandeReinit = z.object({ email: emailStr });
+const verifierLien  = z.object({ code: z.string().min(20).max(100) });
+const utiliserLien  = z.object({ code: z.string().min(20).max(100), password: passwordStr });
+
+module.exports = {
+  login, register, createUser, updateUser, activateUser, updateSpecimens, changePassword,
+  demandeReinit, verifierLien, utiliserLien,
+};
