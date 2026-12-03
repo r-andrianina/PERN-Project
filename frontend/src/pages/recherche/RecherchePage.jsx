@@ -15,6 +15,7 @@ import { Card, Badge, Button, EmptyState, PageHeader, Select, DataTable, DatePic
 import { STADE_OPTIONS_MOUSTIQUE, formatStade } from '../../utils/stade';
 import { GORGEMENT_OPTIONS, GORGEMENT_OPTIONS_TIQUE, formatGorgement, formatGorgementTique } from '../../utils/gorgement';
 import { taxoLabel } from '../../utils/taxoLabel';
+import { libellePartieCorps } from '../../utils/tique';
 import { useT, interpolate } from '../../lib/i18n';
 
 // ── Constantes UI ─────────────────────────────────────────────
@@ -220,7 +221,7 @@ const getResultColumns = (t) => {
               {s.hote.idTerrain}
             </Link>
           )}
-          {s.partieCorpsHote && <div className="text-2xs text-fg-subtle italic">{s.partieCorpsHote}</div>}
+          {s.partieCorpsHote && <div className="text-2xs text-fg-subtle italic">{libellePartieCorps(t, s.partieCorpsHote)}</div>}
         </div>
       );
     },

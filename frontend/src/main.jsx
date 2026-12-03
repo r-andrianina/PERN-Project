@@ -8,6 +8,7 @@ import { ToastProvider } from './components/ui/Toast';
 import { ConfirmDialogProvider } from './components/ui/ConfirmDialog';
 import ErrorBoundary from './components/ErrorBoundary';
 import { toast } from './lib/toast';
+import { tCourant } from './lib/i18n';
 import './index.css';
 
 // Statuts volontairement laissés à la charge de chaque appelant par
@@ -26,7 +27,7 @@ const queryClient = new QueryClient({
     onError: (error) => {
       const status = error?.response?.status;
       if (status && LOCAL_ERROR_STATUSES.has(status)) {
-        toast.error(error.response?.data?.error ?? 'Erreur lors du chargement des données.');
+        toast.error(error.response?.data?.error ?? tCourant('erreursGlobales.chargement'));
       }
     },
   }),

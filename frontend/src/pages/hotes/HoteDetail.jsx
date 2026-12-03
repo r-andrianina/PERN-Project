@@ -11,6 +11,7 @@ import { toast } from '../../lib/toast';
 import { dialog } from '../../lib/dialog';
 import { taxoLabel as _taxoLabel } from '../../utils/taxoLabel';
 import { useT, interpolate } from '../../lib/i18n';
+import { libellePartieCorps } from '../../utils/tique';
 import SpecimenIcon from '../../components/SpecimenIcon';
 import { formatStade } from '../../utils/stade';
 import { formatGorgementTique } from '../../utils/gorgement';
@@ -299,7 +300,7 @@ export default function HoteDetail() {
                         .filter(Boolean).join(' · ')}
                     </span>
                     {['G', 'PG'].includes(tq.gorge) && <Badge size="xs" tone="danger">{formatGorgementTique(tq.gorge)}</Badge>}
-                    {tq.partieCorpsHote && <span className="text-fg-subtle">{tq.partieCorpsHote}</span>}
+                    {tq.partieCorpsHote && <span className="text-fg-subtle">{libellePartieCorps(t, tq.partieCorpsHote)}</span>}
                   </li>
                 ))}
               </ul>

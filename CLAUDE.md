@@ -105,8 +105,7 @@ Specimens are always linked to a `MethodeCollecte`, never directly to a Localit�
 
 **Key shared components**:
 - `MapPicker` — Leaflet map for picking GPS coordinates on locality/method forms
-- `BoiteTubes` — tube box UI for assigning `positionPlaque` (well-plate position)
-- `PlaquePuits` — plate-well position selector
+- `ContainerSelector` — box (9×9 tubes) / plate (96 wells) picker with position grid, used by every specimen form. (`BoiteTubes`/`PlaquePuits`, its predecessors, were deleted on 2026-12-03: nothing had imported them since the containers rework.)
 - `FormField` — labeled input wrapper
 
 ### Environment
