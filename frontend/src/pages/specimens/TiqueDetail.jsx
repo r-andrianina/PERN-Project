@@ -13,7 +13,7 @@ import { toast } from '../../lib/toast';
 import { dialog } from '../../lib/dialog';
 import { STADE_OPTIONS_TIQUE, formatStade } from '../../utils/stade';
 import { GORGEMENT_OPTIONS_TIQUE, formatGorgementTique } from '../../utils/gorgement';
-import { reglesTique, optionsPartiesCorps, libelleHote } from '../../utils/tique';
+import { reglesTique, optionsPartiesCorps, libellePartieCorps, libelleHote } from '../../utils/tique';
 import { taxoLabel as _taxoLabel } from '../../utils/taxoLabel';
 import { useT, interpolate } from '../../lib/i18n';
 import { Field, SidebarRow, SidebarSection, EditSelect } from '../../components/SpecimenDetailParts';
@@ -230,7 +230,7 @@ export default function TiqueDetail() {
                 <Field label={t('specimenDetail.statutSanguin')}>
                   <Badge tone={['G', 'PG', 'Gr'].includes(tq.gorge) ? 'danger' : 'default'}>{formatGorgementTique(tq.gorge)}</Badge>
                 </Field>
-                {tq.partieCorpsHote && <Field label={t('tiqueDetail.partieCorpsHote')}>{tq.partieCorpsHote}</Field>}
+                {tq.partieCorpsHote && <Field label={t('tiqueDetail.partieCorpsHote')}>{libellePartieCorps(t, tq.partieCorpsHote)}</Field>}
               </div>
             )}
           </Card>

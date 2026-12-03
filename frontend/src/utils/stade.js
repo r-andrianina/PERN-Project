@@ -1,20 +1,21 @@
-export const STADE_LABELS = { E: 'Œuf', L: 'Larve', N: 'Nymphe', A: 'Adulte' };
+import { tCourant } from '../lib/i18n';
 
-export const STADE_OPTIONS_MOUSTIQUE = [
-  { value: 'A', label: 'Adulte' },
-  { value: 'N', label: 'Nymphe' },
-  { value: 'L', label: 'Larve' },
-  { value: 'E', label: 'Œuf' },
-];
+// Libellés traduits (2026-12-03), lus dans la langue courante — cf. gorgement.js.
+const CODES = ['E', 'L', 'N', 'A'];
+const libelle = (code) => tCourant(`libelles.stade.${code}`);
 
-export const STADE_OPTIONS_TIQUE = [
-  { value: 'A', label: 'Adulte' },
-  { value: 'N', label: 'Nymphe' },
-  { value: 'L', label: 'Larve' },
-];
+export const STADE_LABELS = Object.defineProperties({}, Object.fromEntries(
+  CODES.map((c) => [c, { get: () => libelle(c), enumerable: true }]),
+));
+
+const option = (value) => ({ value, get label() { return libelle(value); } });
+
+export const STADE_OPTIONS_MOUSTIQUE = ['A', 'N', 'L', 'E'].map(option);
+
+export const STADE_OPTIONS_TIQUE = ['A', 'N', 'L'].map(option);
 
 export const STADE_OPTIONS_PUCE = STADE_OPTIONS_MOUSTIQUE;
 
 export function formatStade(code) {
-  return STADE_LABELS[code] ?? code ?? '—';
+  return (CODES.includes(code) ? STADE_LABELS[code] : undefined) ?? code ?? '—';
 }

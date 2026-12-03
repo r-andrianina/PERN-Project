@@ -2141,6 +2141,69 @@ export const translations = {
       navigate:     'Naviguer',
       open:         'Ouvrir',
     },
+    // Libellés lus hors composant (utils/gorgement.js, utils/stade.js).
+    libelles: {
+      gorgement: {
+        N: 'Non gorgé', PG: 'Partiellement gorgé', G: 'Gorgé', Gr: 'Gravide', SGr: 'Semi-gravide', NC: 'Non collecté',
+      },
+      gorgementTique: {
+        NC: 'Non renseigné', N: 'À jeun (non gorgée)', PG: 'Partiellement gorgée', G: 'Gorgée',
+      },
+      stade: { E: 'Œuf', L: 'Larve', N: 'Nymphe', A: 'Adulte' },
+    },
+    // Phrases des notifications (utils/notifications.js).
+    notifTexte: {
+      unUtilisateur: 'Un utilisateur',
+      phrase:        '{auteur} {verbe} {cible}{detail}',
+      cibleNommee:   '{entite} « {nom} »',
+      cibleId:       '{entite} [ID: {id}]',
+      pointGps:      'le point GPS',
+      verbes: {
+        CREATE: 'a créé', UPDATE: 'a modifié', DELETE: 'a supprimé',
+        ACTIVATE: 'a activé', DEACTIVATE: 'a désactivé', READ: 'a consulté',
+      },
+      entites: {
+        Moustique: 'le moustique', Tique: 'la tique', Puce: 'la puce', AutreSpecimen: 'le spécimen',
+        Localite: 'la localité', MethodeCollecte: 'la méthode de collecte', Mission: 'la mission',
+        Projet: 'le projet', MembreProjet: 'les membres du projet', Hote: "l'hôte", Container: 'le container',
+        TaxonomieSpecimen: 'la taxonomie', TaxonomieHote: 'la taxonomie hôte',
+        TypeMethodeCollecte: 'le type de méthode', SolutionConservation: 'la solution de conservation',
+        TypeEnvironnement: "le type d'environnement", TypeHabitat: "le type d'habitat",
+        TypeAutreSpecimen: "le type d'autre spécimen", PathogeneCible: 'le pathogène cible',
+        ManipulationLabo: 'la manipulation de laboratoire', Pool: 'le pool',
+        Personnel: 'la fiche du personnel', User: "l'utilisateur",
+      },
+      champs: {
+        nom: 'nom', code: 'code', actif: 'statut', description: 'description',
+        nombre: 'nombre', sexe: 'sexe', stade: 'stade', notes: 'notes',
+        role: 'rôle', capacity: 'capacité', type: 'type',
+        taxonomieId: 'taxonomie', solutionId: 'solution', dateCollecte: 'date de collecte',
+        region: 'région', district: 'district', commune: 'commune', fokontany: 'fokontany',
+        contacts: 'contacts locaux', fonction: 'fonction', equipe: 'équipe',
+        typeMethodeId: 'type de méthode', typeHabitatId: 'habitat', typeEnvironnementId: 'environnement',
+      },
+      champModifie:  '{champ} modifié',
+      autresChamps:  ', +{n} autre(s)',
+      altitude:      'Altitude modifiée de {avant}m à {apres}m',
+      coordonnees:   'Coordonnées GPS modifiées',
+      importMoustiques: '{auteur} a importé {n} {specimens} dans {cible}{fichier}',
+      moustique:     'moustique',
+      moustiques:    'moustiques',
+      missionNommee: 'la mission « {om} »',
+      missionId:     'la mission [ID: {id}]',
+      fichier:       ' — fichier {nom}',
+      importPersonnel: "{auteur} a importé l'annuaire du personnel{fichier} : {creees} fiche(s) créée(s), {maj} mise(s) à jour",
+      aujourdhui:    "Aujourd'hui à {heure}",
+      hier:          'Hier à {heure}',
+      dateHeure:     '{date} à {heure}',
+    },
+    // Messages affichés par l'intercepteur HTTP et le cache de requêtes.
+    erreursGlobales: {
+      sessionExpiree: 'Session expirée — veuillez vous reconnecter.',
+      tropDeTentatives: 'Trop de tentatives — réessayez dans quelques minutes.',
+      erreurServeur:  'Erreur serveur inattendue. Veuillez réessayer.',
+      chargement:     'Erreur lors du chargement des données.',
+    },
     footer: {
       subtitle:   'Unité Entomologie Médicale (UEM)',
       institute:  'Institut Pasteur de Madagascar',
@@ -4280,6 +4343,66 @@ export const translations = {
       navigate:     'Navigate',
       open:         'Open',
     },
+    libelles: {
+      gorgement: {
+        N: 'Unfed', PG: 'Partially fed', G: 'Blood-fed', Gr: 'Gravid', SGr: 'Semi-gravid', NC: 'Not recorded',
+      },
+      gorgementTique: {
+        NC: 'Not recorded', N: 'Unfed (flat)', PG: 'Partially engorged', G: 'Engorged',
+      },
+      stade: { E: 'Egg', L: 'Larva', N: 'Nymph', A: 'Adult' },
+    },
+    notifTexte: {
+      unUtilisateur: 'A user',
+      phrase:        '{auteur} {verbe} {cible}{detail}',
+      cibleNommee:   '{entite} “{nom}”',
+      cibleId:       '{entite} [ID: {id}]',
+      pointGps:      'the GPS point',
+      verbes: {
+        CREATE: 'created', UPDATE: 'updated', DELETE: 'deleted',
+        ACTIVATE: 'activated', DEACTIVATE: 'deactivated', READ: 'viewed',
+      },
+      entites: {
+        Moustique: 'the mosquito', Tique: 'the tick', Puce: 'the flea', AutreSpecimen: 'the specimen',
+        Localite: 'the locality', MethodeCollecte: 'the collection method', Mission: 'the mission',
+        Projet: 'the project', MembreProjet: 'the project members', Hote: 'the host', Container: 'the container',
+        TaxonomieSpecimen: 'the taxonomy', TaxonomieHote: 'the host taxonomy',
+        TypeMethodeCollecte: 'the method type', SolutionConservation: 'the preservation solution',
+        TypeEnvironnement: 'the environment type', TypeHabitat: 'the habitat type',
+        TypeAutreSpecimen: 'the other-specimen type', PathogeneCible: 'the target pathogen',
+        ManipulationLabo: 'the lab procedure', Pool: 'the pool',
+        Personnel: 'the staff record', User: 'the user',
+      },
+      champs: {
+        nom: 'name', code: 'code', actif: 'status', description: 'description',
+        nombre: 'count', sexe: 'sex', stade: 'stage', notes: 'notes',
+        role: 'role', capacity: 'capacity', type: 'type',
+        taxonomieId: 'taxonomy', solutionId: 'solution', dateCollecte: 'collection date',
+        region: 'region', district: 'district', commune: 'commune', fokontany: 'fokontany',
+        contacts: 'local contacts', fonction: 'position', equipe: 'team',
+        typeMethodeId: 'method type', typeHabitatId: 'habitat', typeEnvironnementId: 'environment',
+      },
+      champModifie:  '{champ} changed',
+      autresChamps:  ', +{n} more',
+      altitude:      'Altitude changed from {avant} m to {apres} m',
+      coordonnees:   'GPS coordinates changed',
+      importMoustiques: '{auteur} imported {n} {specimens} into {cible}{fichier}',
+      moustique:     'mosquito',
+      moustiques:    'mosquitoes',
+      missionNommee: 'mission “{om}”',
+      missionId:     'mission [ID: {id}]',
+      fichier:       ' — file {nom}',
+      importPersonnel: '{auteur} imported the staff directory{fichier}: {creees} record(s) created, {maj} updated',
+      aujourdhui:    'Today at {heure}',
+      hier:          'Yesterday at {heure}',
+      dateHeure:     '{date} at {heure}',
+    },
+    erreursGlobales: {
+      sessionExpiree: 'Session expired — please sign in again.',
+      tropDeTentatives: 'Too many attempts — try again in a few minutes.',
+      erreurServeur:  'Unexpected server error. Please try again.',
+      chargement:     'Error while loading data.',
+    },
     footer: {
       subtitle:   'Medical Entomology Unit (MEU)',
       institute:  'Institut Pasteur de Madagascar',
@@ -4329,6 +4452,13 @@ export function t(key, lang = 'en') {
   let val = translations[lang] ?? translations.en;
   for (const part of parts) val = val?.[part];
   return val ?? key;
+}
+
+// Traduction hors composant dans la langue COURANTE (modules utilitaires).
+// Un composant qui affiche le résultat doit lui-même appeler useT() pour être
+// re-rendu au changement de langue.
+export function tCourant(key) {
+  return t(key, useLangStore.getState().lang);
 }
 
 // Interpolation simple de placeholders {name} — ex: interpolate(t('x.y'), { n: 3 })

@@ -1,5 +1,10 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import useLangStore from '../store/languageStore';
+
 import { formatNotificationText, resolveEntityUrl, formatRelativeDate } from './notifications';
+
+// Libellés traduits (2026-12-03) : les attentes ci-dessous sont en français.
+beforeEach(() => useLangStore.getState().setLang('fr'));
 
 describe('utils/notifications — formatNotificationText', () => {
   it('phrase de base : auteur + verbe + entité nommée', () => {
@@ -139,5 +144,25 @@ describe('utils/notifications — import Excel', () => {
 
   it('pointe vers la mission concernée', () => {
     expect(resolveEntityUrl('ImportMoustiques', 43, 'CREATE')).toBe('/missions/43');
+  });
+});
+
+describe('utils/notifications — anglais', () => {
+  it('traduit la phrase, le détail et la date', () => {
+    useLangStore.getState().setLang('en');
+    expect(formatNotificationText({
+      user: { prenom: 'Rindra', nom: 'R.' }, action: 'CREATE', entity: 'Projet', entityId: 5,
+      newValues: { nom: 'Surveillance' }, oldValues: {},
+    })).toBe('Rindra R. created the project “Surveillance”');
+    expect(formatNotificationText({
+      user: null, action: 'UPDATE', entity: 'Localite', entityId: 7,
+      oldValues: { latitude: -18.9 }, newValues: { latitude: -18.91 },
+    })).toBe('A user updated the GPS point [ID: 7] (GPS coordinates changed)');
+    expect(formatNotificationText({
+      user: { prenom: 'A', nom: 'B' }, action: 'CREATE', entity: 'ImportMoustiques', entityId: 4,
+      oldValues: {}, newValues: { importes: 2, ordreMission: 'OM-1' },
+    })).toBe('A B imported 2 mosquitoes into mission “OM-1”');
+    const hier = new Date(); hier.setDate(hier.getDate() - 1); hier.setHours(9, 5, 0, 0);
+    expect(formatRelativeDate(hier.toISOString())).toBe('Yesterday at 09:05');
   });
 });

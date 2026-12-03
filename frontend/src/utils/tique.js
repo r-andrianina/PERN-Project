@@ -44,6 +44,12 @@ export const PARTIES_CORPS = [
 ];
 
 /** Options du sélecteur ; une valeur ancienne saisie en texte libre reste affichée. */
+/** Libellé dans la langue de l'écran ; une valeur libre ancienne est rendue telle quelle. */
+export function libellePartieCorps(t, valeur) {
+  const p = PARTIES_CORPS.find((x) => x.value === valeur);
+  return p ? t(`nouveauTique.${p.cle}`) : valeur;
+}
+
 export function optionsPartiesCorps(t, valeurActuelle) {
   const opts = PARTIES_CORPS.map((p) => ({ value: p.value, label: t(`nouveauTique.${p.cle}`) }));
   if (valeurActuelle && !PARTIES_CORPS.some((p) => p.value === valeurActuelle)) {
