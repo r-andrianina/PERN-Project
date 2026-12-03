@@ -2,7 +2,7 @@
 // Filtres synchronisés dans l'URL pour partage/persistance.
 
 import { useEffect, useMemo, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import {
   Search, Download, ChevronDown, ChevronUp, ChevronLeft,
   Bug, Calendar, MapPin, Layers, RotateCcw, FlaskConical, PawPrint,
@@ -13,7 +13,7 @@ import api from '../../api/axios';
 import { useFiltreTemporise } from '../../hooks/useFiltreTemporise';
 import { Card, Badge, Button, EmptyState, PageHeader, Select, DataTable, DatePicker } from '../../components/ui';
 import { STADE_OPTIONS_MOUSTIQUE, formatStade } from '../../utils/stade';
-import { GORGEMENT_OPTIONS } from '../../utils/gorgement';
+import { GORGEMENT_OPTIONS, GORGEMENT_OPTIONS_TIQUE, formatGorgement, formatGorgementTique } from '../../utils/gorgement';
 import { taxoLabel } from '../../utils/taxoLabel';
 import { useT, interpolate } from '../../lib/i18n';
 
@@ -151,6 +151,21 @@ const getResultColumns = (t) => {
     className:    'text-xs text-fg-muted',
     render: (s) => s.stade ? formatStade(s.stade) : null,
   },
+  // Gorgement (tiques) ou repas de sang (moustiques), chacun avec ses propres
+  // libellés : « PG » n'existe que pour les tiques, « gravide » que pour les
+  // moustiques. « Non renseigné » reste vide pour ne pas noyer le tableau.
+  {
+    key:          'gorgement',
+    label:        t('recherchePage.colGorgement'),
+    skeletonWidth: '55%',
+    hidden:       'hidden md:table-cell',
+    className:    'text-xs text-fg-muted',
+    render: (s) => {
+      if (s._type === 'tique')     return s.gorge && s.gorge !== 'NC' ? formatGorgementTique(s.gorge) : null;
+      if (s._type === 'moustique') return s.repasSang && s.repasSang !== 'NC' ? formatGorgement(s.repasSang) : null;
+      return null;
+    },
+  },
   {
     key:          'mission',
     label:        t('recherchePage.colMission'),
@@ -195,7 +210,31 @@ const getResultColumns = (t) => {
     skeletonWidth: '55%',
     hidden:       'hidden xl:table-cell',
     className:    'text-xs text-fg-muted',
-    render: (s) => s.hote?.taxonomieHote?.nom ?? null,
+    render: (s) => {
+      if (!s.hote && !s.partieCorpsHote) return null;
+      return (
+        <div>
+          {s.hote?.taxonomieHote?.nom && <div className="leading-tight">{s.hote.taxonomieHote.nom}</div>}
+          {s.hote?.idTerrain && (
+            <Link to={`/hotes/${s.hote.id}`} className="text-2xs font-mono text-primary hover:underline">
+              {s.hote.idTerrain}
+            </Link>
+          )}
+          {s.partieCorpsHote && <div className="text-2xs text-fg-subtle italic">{s.partieCorpsHote}</div>}
+        </div>
+      );
+    },
+  },
+  // Rangement : boîte et position (les tiques ne vont qu'en boîte de tubes).
+  {
+    key:          'rangement',
+    label:        t('recherchePage.colRangement'),
+    skeletonWidth: '50%',
+    hidden:       'hidden xl:table-cell',
+    className:    'text-xs text-fg-muted font-mono whitespace-nowrap',
+    render: (s) => s.container?.code
+      ? `${s.container.code}${s.position ? ` · ${s.position}` : ''}`
+      : null,
   },
   {
     key:          'dateCollecte',
@@ -600,7 +639,7 @@ export default function RecherchePage() {
                 onChange={(val) => setFilter('gorge', val)}
                 options={[
                   { value: '', label: t('recherchePage.allBloodStatus') },
-                  ...GORGEMENT_OPTIONS,
+                  ...GORGEMENT_OPTIONS_TIQUE,
                 ]}
               />
             )}

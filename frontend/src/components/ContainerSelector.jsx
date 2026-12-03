@@ -257,11 +257,15 @@ function ContainerGrid({ type, occupied, selectedPosition, onSelect, autoPositio
 }
 
 // ── Composant principal ──────────────────────────────────────
-export default function ContainerSelector({ missionId, value, onChange, nombre = 1, error }) {
+// `types` : rangements possibles pour ce spécimen. Les tiques passent
+// ['BOITE'] (tubes en boîte, jamais de plaque) : le choix disparaît alors.
+const TOUS_LES_TYPES = ['PLAQUE', 'BOITE'];
+
+export default function ContainerSelector({ missionId, value, onChange, nombre = 1, error, types = TOUS_LES_TYPES }) {
   const t = useT();
   const { containerId, position, insertMode = 'single' } = value || {};
 
-  const [type, setType] = useState('PLAQUE');
+  const [type, setType] = useState(types[0]);
   const [containers, setContainers] = useState([]);
   const [containerData, setContainerData] = useState(null); // detail courant
   const [loading,   setLoading]   = useState(false);
@@ -348,7 +352,8 @@ export default function ContainerSelector({ missionId, value, onChange, nombre =
   return (
     <div className="space-y-4">
 
-      {/* Switch type */}
+      {/* Switch type — seulement s'il y a un choix */}
+      {types.length > 1 && (
       <div className="flex items-center gap-2 p-1 bg-surface-3 rounded-xl w-fit">
         <button
           type="button"
@@ -373,6 +378,7 @@ export default function ContainerSelector({ missionId, value, onChange, nombre =
           <Box size={14} /> {t('containerSelector.boxLabel')}
         </button>
       </div>
+      )}
 
       {/* Sélecteur container + bouton créer */}
       <div className="flex items-end gap-2">

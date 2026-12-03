@@ -80,7 +80,11 @@ const INCLUDE_DETAIL = {
   },
 };
 
-const list = async ({ projetId, search } = {}, user) => {
+const { filtrerMissions, filtrerLocalites, filtrerMethodes } = require('../utils/methodesParSpecimen');
+
+// pourSpecimen=tique : missions ayant une méthode de collecte de tiques ou des
+// tiques déjà saisies (formulaires de saisie, cf. utils/methodesParSpecimen).
+const list = async ({ projetId, search, pourSpecimen } = {}, user) => {
   const where = {};
   if (projetId) where.projetId = parseInt(projetId);
   if (search) {
@@ -96,6 +100,7 @@ const list = async ({ projetId, search } = {}, user) => {
     const ids = await getAccessibleProjetIds(user.id, user.role);
     if (ids !== null) where.projetId = { in: ids };
   }
+  filtrerMissions(where, pourSpecimen);
 
   const missions = await prisma.mission.findMany({ where, include: INCLUDE_LIST, orderBy: { dateDebut: 'desc' } });
   return avecStatut(missions);

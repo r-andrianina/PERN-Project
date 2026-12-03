@@ -3,7 +3,7 @@ import { useParams, Link, useNavigate } from 'react-router-dom';
 import { useEspecesTaxonomie } from '../../hooks/useEspecesTaxonomie';
 import {
   Microscope, FlaskConical, FileText,
-  Pencil, Trash2, Save, X, MapPin, Beaker, Bird,
+  Pencil, Trash2, Save, X, MapPin, Beaker, Bird, Info, AlertTriangle,
 } from 'lucide-react';
 import api from '../../api/axios';
 import { Card, Badge, Button, PageHeader, Spinner, Breadcrumb, DatePicker } from '../../components/ui';
@@ -12,7 +12,8 @@ import useAuthStore from '../../store/authStore';
 import { toast } from '../../lib/toast';
 import { dialog } from '../../lib/dialog';
 import { STADE_OPTIONS_TIQUE, formatStade } from '../../utils/stade';
-import { GORGEMENT_OPTIONS, formatGorgement } from '../../utils/gorgement';
+import { GORGEMENT_OPTIONS_TIQUE, formatGorgementTique } from '../../utils/gorgement';
+import { reglesTique, optionsPartiesCorps, libelleHote } from '../../utils/tique';
 import { taxoLabel as _taxoLabel } from '../../utils/taxoLabel';
 import { useT, interpolate } from '../../lib/i18n';
 import { Field, SidebarRow, SidebarSection, EditSelect } from '../../components/SpecimenDetailParts';
@@ -37,6 +38,7 @@ export default function TiqueDetail() {
   const [saving,     setSaving]     = useState(false);
   const [deleting,   setDeleting]   = useState(false);
   const [editForm,   setEditForm]   = useState({});
+  const [hotes,      setHotes]      = useState([]);
   const { chercherEspeces, optionTaxonomie } = useEspecesTaxonomie('tique', editForm.taxonomieId);
 
   useEffect(() => {
@@ -61,18 +63,29 @@ export default function TiqueDetail() {
       stade:           tq.stade || '',
       gorge:           tq.gorge,
       partieCorpsHote: tq.partieCorpsHote || '',
+      hoteId:          tq.hoteId ? String(tq.hoteId) : '',
       solutionId:      tq.solutionId ? String(tq.solutionId) : '',
       dateCollecte:    tq.dateCollecte ? tq.dateCollecte.split('T')[0] : '',
       notes:           tq.notes || '',
     });
     setEditing(true);
+    // L'hôte se choisit parmi ceux de la même méthode : le serveur refuse les autres.
+    api.get('/hotes', { params: { methodeId: tq.methodeId } })
+      .then((r) => setHotes(r.data.hotes || []))
+      .catch(() => setHotes([]));
   };
+
+  // Mêmes règles que la création (utils/tique.js) : la modification laissait
+  // enregistrer un sexe sur une nymphe.
+  const regles = reglesTique(editForm);
 
   const handleSave = async () => {
     setSaving(true);
     try {
       const r = await api.put(`/tiques/${id}`, {
         ...editForm,
+        sexe:            regles.sexe,
+        hoteId:          editForm.hoteId ? parseInt(editForm.hoteId) : null,
         taxonomieId:     parseInt(editForm.taxonomieId),
         nombre:          parseInt(editForm.nombre),
         solutionId:      editForm.solutionId ? parseInt(editForm.solutionId) : null,
@@ -177,22 +190,31 @@ export default function TiqueDetail() {
                   <EditSelect label={t('specimenDetail.stade')} value={editForm.stade}
                     onChange={e => setEditForm(f => ({ ...f, stade: e.target.value }))}
                     options={stadeOptions} />
-                  <EditSelect label={t('specimenDetail.sexe')} value={editForm.sexe}
+                  <EditSelect label={t('specimenDetail.sexe')} value={regles.sexe}
                     onChange={e => setEditForm(f => ({ ...f, sexe: e.target.value }))}
-                    options={sexeOptions} />
+                    options={sexeOptions} disabled={regles.sexeBloque} />
                 </div>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                  <div>
-                    <label className="text-xs text-fg-subtle font-medium block mb-1">{t('tiqueDetail.partieCorpsHote')}</label>
-                    <input type="text" value={editForm.partieCorpsHote}
-                      onChange={e => setEditForm(f => ({ ...f, partieCorpsHote: e.target.value }))}
-                      placeholder={t('tiqueDetail.partieCorpsHotePlaceholder')}
-                      className="w-full text-sm border border-border rounded-xl px-3 py-2 bg-surface text-fg"
-                    />
-                  </div>
+                {regles.sexeBloque && (
+                  <p className="text-xs text-info flex items-start gap-1.5">
+                    <Info size={12} className="mt-0.5 flex-shrink-0" /> {t('nouveauTique.sexeIndeterminable')}
+                  </p>
+                )}
+                {regles.maleGorge && (
+                  <p className="p-2.5 bg-warning/10 border border-warning/20 rounded-xl text-xs text-warning flex items-start gap-1.5">
+                    <AlertTriangle size={12} className="mt-0.5 flex-shrink-0" /> {t('nouveauTique.maleGorgeAvertissement')}
+                  </p>
+                )}
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                  <EditSelect label={t('nouveauTique.hote')} value={editForm.hoteId}
+                    onChange={e => setEditForm(f => ({ ...f, hoteId: e.target.value }))}
+                    options={[{ value: '', label: t('specimenDetail.none') },
+                      ...hotes.map((h) => ({ value: String(h.id), label: libelleHote(h, t('nouveauTique.hoteFallback')) }))]} />
+                  <EditSelect label={t('tiqueDetail.partieCorpsHote')} value={editForm.partieCorpsHote}
+                    onChange={e => setEditForm(f => ({ ...f, partieCorpsHote: e.target.value }))}
+                    options={[{ value: '', label: '—' }, ...optionsPartiesCorps(t, editForm.partieCorpsHote)]} />
                   <EditSelect label={t('specimenDetail.statutSanguin')} value={editForm.gorge}
                     onChange={e => setEditForm(f => ({ ...f, gorge: e.target.value }))}
-                    options={GORGEMENT_OPTIONS} />
+                    options={GORGEMENT_OPTIONS_TIQUE} />
                 </div>
               </div>
             ) : (
@@ -206,7 +228,7 @@ export default function TiqueDetail() {
                 <Field label={t('specimenDetail.nombre')}>{tq.nombre}</Field>
                 {tq.stade && <Field label={t('specimenDetail.stade')}>{formatStade(tq.stade)}</Field>}
                 <Field label={t('specimenDetail.statutSanguin')}>
-                  <Badge tone={['G', 'Gr'].includes(tq.gorge) ? 'danger' : 'default'}>{formatGorgement(tq.gorge)}</Badge>
+                  <Badge tone={['G', 'PG', 'Gr'].includes(tq.gorge) ? 'danger' : 'default'}>{formatGorgementTique(tq.gorge)}</Badge>
                 </Field>
                 {tq.partieCorpsHote && <Field label={t('tiqueDetail.partieCorpsHote')}>{tq.partieCorpsHote}</Field>}
               </div>
@@ -222,7 +244,11 @@ export default function TiqueDetail() {
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <Field label={t('tiqueDetail.especeHote')}>{tq.hote.taxonomieHote?.nom || '—'}</Field>
-                {tq.hote.nom && <Field label={t('tiqueDetail.identifiantHote')}>{tq.hote.nom}</Field>}
+                {tq.hote.idTerrain && (
+                  <Field label={t('tiqueDetail.identifiantHote')}>
+                    <Link to={`/hotes/${tq.hote.id}`} className="font-mono text-primary hover:underline">{tq.hote.idTerrain}</Link>
+                  </Field>
+                )}
               </div>
             </Card>
           )}

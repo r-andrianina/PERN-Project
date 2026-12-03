@@ -42,6 +42,8 @@ router.get('/:id',    asyncHandler(ctrl.getTique));
 router.post('/',   requireMinRole('technicien'), validate(schema.createTique), asyncHandler(ctrl.createTique));
 router.put('/:id', requireMinRole('technicien'), validate(schema.updateTique), asyncHandler(ctrl.updateTique));
 router.post('/import', requireMinRole('technicien'), annonceLimite, upload.single('file'), asyncHandler(ctrl.importExcel));
+// '/bulk' avant '/:id', sinon « bulk » serait pris pour un identifiant.
+router.delete('/bulk', requireRole('admin'), asyncHandler(ctrl.bulkDeleteTiques));
 router.delete('/:id',  requireRole('admin'), asyncHandler(ctrl.deleteTique));
 
 module.exports = router;

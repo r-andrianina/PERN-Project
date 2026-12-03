@@ -51,7 +51,7 @@ describe('schemas/specimens — Moustique', () => {
     });
 
     it('accepte les 5 statuts sanguins SOP (N/G/Gr/SGr/NC)', () => {
-      for (const repasSang of schema.STATUT_SANGUIN) {
+      for (const repasSang of schema.STATUT_SANGUIN_MOUSTIQUE) {
         expect(schema.createMoustique.safeParse({ methodeId: 1, taxonomieId: 2, repasSang }).success).toBe(true);
       }
     });
@@ -91,12 +91,19 @@ describe('schemas/specimens — Tique', () => {
     it('accepte une tique minimale valide, applique les défauts', () => {
       const r = schema.createTique.safeParse({ methodeId: 1, taxonomieId: 2 });
       expect(r.success).toBe(true);
-      expect(r.data.gorge).toBe('N');
+      // « non renseigné » par défaut (2026-12-02) : « à jeun » est une observation.
+      expect(r.data.gorge).toBe('NC');
       expect(r.data.sexe).toBe('inconnu');
     });
 
     it('accepte hoteId optionnel', () => {
       expect(schema.createTique.safeParse({ methodeId: 1, taxonomieId: 2, hoteId: 5 }).success).toBe(true);
+    });
+
+    it('accepte « partiellement gorgée », refuse gravide (propre aux moustiques)', () => {
+      expect(schema.createTique.safeParse({ methodeId: 1, taxonomieId: 2, gorge: 'PG' }).success).toBe(true);
+      expect(schema.createTique.safeParse({ methodeId: 1, taxonomieId: 2, gorge: 'Gr' }).success).toBe(false);
+      expect(schema.createMoustique.safeParse({ methodeId: 1, taxonomieId: 2, repasSang: 'PG' }).success).toBe(false);
     });
 
     it('rejette gorge hors énumération SOP', () => {
