@@ -125,6 +125,11 @@ export default function MapPicker({
   useEffect(() => {
     if (!instanceRef.current || !latitude || !longitude) return;
     const latlng = [parseFloat(latitude), parseFloat(longitude)];
+    // Saisie manuelle en cours ("-", "-18.", hors bornes) : on attend une
+    // coordonnée complète plutôt que de passer NaN à Leaflet, qui lève
+    // « Invalid LatLng » et casse la carte.
+    if (!Number.isFinite(latlng[0]) || !Number.isFinite(latlng[1])
+      || Math.abs(latlng[0]) > 90 || Math.abs(latlng[1]) > 180) return;
     if (markerRef.current) {
       markerRef.current.setLatLng(latlng);
     } else {

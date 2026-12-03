@@ -6,7 +6,7 @@ const ExcelJS  = require('exceljs');
 const request  = require('supertest');
 const prisma   = require('../../src/config/prisma');
 const app      = require('../../src/app');
-const { importLimiter } = require('../../src/middlewares/rateLimiter');
+const { importLimiter, analyseLimiter } = require('../../src/middlewares/rateLimiter');
 
 const MDP_TEST = 'TestIntegr8!';
 
@@ -66,6 +66,7 @@ async function seedReferentiel() {
   // réponse n'a même pas de champ `errors` (constaté le 2026-09-24, en
   // ajoutant deux cas à un fichier qui frôlait déjà le plafond de 20).
   importLimiter.resetKey(String(admin.id));
+  analyseLimiter.resetKey(String(admin.id));
 
   const [cdc] = await Promise.all([
     prisma.typeMethodeCollecte.create({ data: { code: 'CDC', nom: 'CDC_LIGHT_TRAP' } }),

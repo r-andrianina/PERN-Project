@@ -1,9 +1,10 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { MapPin, Unlock } from 'lucide-react';
 import FormField from './FormField';
 import MapPicker from './MapPicker';
 import { useApiQuery, useApiQueries } from '../hooks';
 import { useT } from '../lib/i18n';
+import { normaliserCoord, erreurCoord } from '../lib/coordonnees';
 
 // Palette qualitative fixe — assignation stable par hash du code de type
 // (ex: "CDC", "BG", "HLC"...) pour que la couleur d'un type reste la même
@@ -90,9 +91,27 @@ export default function MethodeFieldsForm({ value, onChange, localiteCoords, exc
     }
   };
 
+  // Position dont l'altitude a déjà été calculée : évite un appel à chaque
+  // sortie de champ quand rien n'a changé.
+  const dernierCalcul = useRef(null);
+
   const handleMapChange = (coords) => {
     set({ ...coords, altitudeM: '' });
-    if (coords.latitude && coords.longitude) lookupAltitude(coords.latitude, coords.longitude);
+    if (coords.latitude && coords.longitude) {
+      dernierCalcul.current = `${coords.latitude},${coords.longitude}`;
+      lookupAltitude(coords.latitude, coords.longitude);
+    }
+  };
+
+  // Saisie manuelle : altitude recalculée en quittant le champ, une fois les
+  // deux coordonnées valides et seulement si la position a changé.
+  const altitudeSiNouvellePosition = () => {
+    const { latitude: lat, longitude: lng } = value;
+    if (!lat || !lng || erreurCoord(lat, 90) || erreurCoord(lng, 180)) return;
+    const cle = `${lat},${lng}`;
+    if (cle === dernierCalcul.current) return;
+    dernierCalcul.current = cle;
+    lookupAltitude(lat, lng);
   };
 
   // Pièges existants superposés sur la carte, colorés par type — inspiré de
@@ -221,15 +240,20 @@ export default function MethodeFieldsForm({ value, onChange, localiteCoords, exc
                 height="100%"
               />
             </div>
-            <div className="grid grid-cols-3 gap-3 mt-3">
-              <div>
-                <p className="text-2xs text-fg-subtle uppercase tracking-wide mb-0.5">{t('localiteForm.latitude')}</p>
-                <p className="text-sm font-mono text-fg">{value.latitude || '—'}</p>
-              </div>
-              <div>
-                <p className="text-2xs text-fg-subtle uppercase tracking-wide mb-0.5">{t('localiteForm.longitude')}</p>
-                <p className="text-sm font-mono text-fg">{value.longitude || '—'}</p>
-              </div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-3">
+              {/* Saisie directe OU clic sur la carte : relevé GPS lu sur un
+                  appareil, coordonnées dictées par l'équipe terrain… La carte
+                  suit la saisie dès que la valeur est complète. */}
+              <FormField label={t('localiteForm.latitude')} name="latitude"
+                value={value.latitude} onChange={(e) => set({ latitude: normaliserCoord(e.target.value) })}
+                onBlur={altitudeSiNouvellePosition}
+                placeholder="-18.9137"
+                error={erreurCoord(value.latitude, 90) ? t('methodeForm.latitudeInvalid') : undefined} />
+              <FormField label={t('localiteForm.longitude')} name="longitude"
+                value={value.longitude} onChange={(e) => set({ longitude: normaliserCoord(e.target.value) })}
+                onBlur={altitudeSiNouvellePosition}
+                placeholder="47.5361"
+                error={erreurCoord(value.longitude, 180) ? t('methodeForm.longitudeInvalid') : undefined} />
               <FormField label={t('localiteForm.altitude')} name="altitudeM" type="number"
                 value={value.altitudeM} onChange={(e) => set({ altitudeM: e.target.value })}
                 placeholder={altitudeLoading ? t('localiteForm.altitudeComputing') : '—'} disabled={altitudeLoading} />

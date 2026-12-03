@@ -46,6 +46,39 @@ describe('template d\'import — cohérence avec FIELD_COLUMNS', () => {
   });
 });
 
+// ── Listes déroulantes du modèle ─────────────────────────────────────
+// Ajoutées le 2026-12-01. Une valeur proposée par la liste mais inconnue de
+// l'import conduirait l'utilisateur droit vers une erreur — c'est exactement
+// ce qui était arrivé avec GITES dans la note de COLLECTION_METHOD.
+describe('template d\'import — listes de choix', () => {
+  const { LISTES_TEMPLATE } = require('../../src/controllers/import.controller');
+  const M = require('../../src/utils/importMappings');
+  const TABLES = {
+    OUTDOORS_INDOORS:      M.INTERIEUR_EXTERIEUR,
+    SEX:                   M.SEX,
+    LIFESTAGE:             M.LIFESTAGE,
+    BLOOD_MEAL:            M.BLOOD_MEAL,
+    PARITY:                M.PARITE,
+    ORGANISM_PART:         M.ORGANISM_PART,
+    PRESERVATIVE_SOLUTION: M.PRESERVATIVE,
+  };
+
+  it('toute liste porte sur une colonne du template', () => {
+    const headers = TEMPLATE_COLUMNS.map((c) => c.header);
+    expect(Object.keys(LISTES_TEMPLATE).filter((h) => !headers.includes(h))).toEqual([]);
+  });
+
+  it('toute valeur proposée est acceptée par l\'import', () => {
+    const refusees = [];
+    for (const [colonne, valeurs] of Object.entries(LISTES_TEMPLATE)) {
+      const table = TABLES[colonne];
+      expect(table, `table de traduction de ${colonne}`).toBeDefined();
+      for (const v of valeurs) if (!table[M.normalizeKey(v)]) refusees.push(`${colonne}=${v}`);
+    }
+    expect(refusees).toEqual([]);
+  });
+});
+
 // ── Cohérence backend ↔ interface d'import ───────────────────────────
 // Vérifié le 2026-09-04 : NOMBRE_INVALIDE (51 messages sur un fichier réel)
 // s'affichait en code brut faute de libellé, et 8 colonnes lues manquaient à la

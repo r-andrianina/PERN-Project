@@ -8,7 +8,8 @@
 /* eslint-disable react-refresh/only-export-components */
 
 import { lazy, Suspense } from 'react';
-import { createBrowserRouter, Navigate } from 'react-router-dom';
+import { createBrowserRouter, Navigate, useLocation, useSearchParams } from 'react-router-dom';
+import { urlDeConnexion, cheminDeRetour } from '../lib/session';
 import useAuthStore from '../store/authStore';
 import { hasMinRole } from '../lib/roles';
 import { Spinner } from '../components/ui';
@@ -67,22 +68,30 @@ function PageLoader() {
   return <Spinner.Block height="h-64" />;
 }
 
+// Vers la connexion en retenant la page demandée (lien partagé, favori,
+// onglet rouvert) : on y revient une fois connecté.
+const VersConnexion = () => {
+  const { pathname, search } = useLocation();
+  return <Navigate to={urlDeConnexion(pathname + search)} replace />;
+};
+
 const ProtectedRoute = ({ children }) => {
   const token = useAuthStore((s) => s.token);
-  if (!token) return <Navigate to="/login" replace />;
+  if (!token) return <VersConnexion />;
   return children;
 };
 
 const AdminRoute = ({ children }) => {
   const { token, user } = useAuthStore();
-  if (!token) return <Navigate to="/login" replace />;
+  if (!token) return <VersConnexion />;
   if (user?.role !== 'admin') return <Navigate to="/dashboard" replace />;
   return children;
 };
 
 const PublicRoute = ({ children }) => {
   const token = useAuthStore((s) => s.token);
-  if (token) return <Navigate to="/dashboard" replace />;
+  const [params] = useSearchParams();
+  if (token) return <Navigate to={cheminDeRetour(params.get('retour'))} replace />;
   return children;
 };
 

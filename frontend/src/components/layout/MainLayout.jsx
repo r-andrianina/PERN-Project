@@ -3,7 +3,7 @@ import { Outlet, NavLink, useNavigate } from 'react-router-dom';
 import api from '../../api/axios';
 import {
   LayoutDashboard, FolderOpen, MapPin, BookOpen, PawPrint, Users, Upload,
-  Menu, X, LogOut, Map, Radio, Microscope, KeyRound,
+  Menu, X, LogOut, Map, Radio, Microscope, KeyRound, Search,
 } from 'lucide-react';
 import useAuthStore from '../../store/authStore';
 import ThemeToggle from '../ThemeToggle';
@@ -13,6 +13,7 @@ import GlobalSearch from '../GlobalSearch';
 import NotificationBell from '../NotificationBell';
 import { SseProvider } from '../../lib/sse';
 import ConnectionBanner from '../ConnectionBanner';
+import SessionExpiration from '../SessionExpiration';
 import ChangePasswordModal from '../ChangePasswordModal';
 import Footer from './Footer';
 import Clock from './Clock';
@@ -79,16 +80,23 @@ export default function MainLayout() {
   const closeSidebar = () => setSidebarOpen(false);
   const initials = `${user?.prenom?.[0] ?? ''}${user?.nom?.[0] ?? ''}`.toUpperCase();
 
-  // Nav dynamique (traduite)
+  // Nav dynamique (traduite). L'ordre suit le parcours de travail :
+  // on organise (Terrain), on récolte (Collectes), on analyse (Laboratoire),
+  // on gère (Données, Administration).
   const NAV_ITEMS = [
     { path: '/dashboard',    label: t('nav.dashboard'),    icon: LayoutDashboard },
-    { path: '/recherche',    label: t('nav.explorer'),     icon: () => <svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg> },
+    { path: '/recherche',    label: t('nav.explorer'),     icon: Search          },
     { path: '/carte',        label: t('nav.carte'),        icon: Map             },
+  ];
+
+  const TERRAIN_ITEMS = [
     { path: '/projets',      label: t('nav.projets'),      icon: FolderOpen      },
     { path: '/missions',     label: t('nav.missions'),     icon: MapPin          },
-    { path: '/hotes',        label: t('nav.hotes'),        icon: PawPrint        },
-    { path: '/dictionnaire', label: t('nav.dictionnaire'), icon: BookOpen        },
+  ];
+
+  const DONNEES_ITEMS = [
     { path: '/import',       label: t('nav.import'),       icon: Upload          },
+    { path: '/dictionnaire', label: t('nav.dictionnaire'), icon: BookOpen        },
   ];
 
   const SPECIMEN_ITEMS = [
@@ -97,6 +105,9 @@ export default function MainLayout() {
     { path: '/specimens/puces',      label: t('nav.puces'),      type: 'puce'      },
     { path: '/specimens/autres',     label: t('nav.autres'),     type: 'autre'     },
   ];
+  const specimensVisibles = SPECIMEN_ITEMS.filter(({ type }) =>
+    canBypass(user?.role) || (user?.specimensAutorises || []).includes(type)
+  );
 
   return (
     // Un seul flux SSE pour toute la zone authentifiee. Monte ici parce que
@@ -107,6 +118,7 @@ export default function MainLayout() {
     <div className="flex h-screen bg-bg overflow-hidden">
 
       <ConnectionBanner />
+      <SessionExpiration />
 
       {/* ── BACKDROP MOBILE ── */}
       {sidebarOpen && (
@@ -146,13 +158,15 @@ export default function MainLayout() {
             <NavItem key={item.path} to={item.path} label={item.label} icon={item.icon} onClick={closeSidebar} />
           ))}
 
-          <NavSection>{t('nav.laboratoire')}</NavSection>
-          <NavItem to="/labo" label={t('nav.manipulationsLabo')} icon={Microscope} iconColorIdle="text-warning" onClick={closeSidebar} />
+          <NavSection>{t('nav.terrain')}</NavSection>
+          {TERRAIN_ITEMS.map((item) => (
+            <NavItem key={item.path} to={item.path} label={item.label} icon={item.icon} onClick={closeSidebar} />
+          ))}
 
-          <NavSection>{t('nav.specimens')}</NavSection>
-          {SPECIMEN_ITEMS.filter(({ type }) =>
-            canBypass(user?.role) || (user?.specimensAutorises || []).includes(type)
-          ).map(({ path, label, type }) => (
+          {/* Les hôtes sont récoltés par la même méthode de collecte que les
+              spécimens : ils vivent dans la même section, après un trait. */}
+          <NavSection>{t('nav.collectes')}</NavSection>
+          {specimensVisibles.map(({ path, label, type }) => (
             <NavLink
               key={path} to={path} onClick={closeSidebar}
               className={({ isActive }) =>
@@ -170,6 +184,18 @@ export default function MainLayout() {
                 </>
               )}
             </NavLink>
+          ))}
+          {specimensVisibles.length > 0 && (
+            <div className="mx-3 my-1.5 border-t border-border" aria-hidden="true" />
+          )}
+          <NavItem to="/hotes" label={t('nav.hotes')} icon={PawPrint} onClick={closeSidebar} />
+
+          <NavSection>{t('nav.laboratoire')}</NavSection>
+          <NavItem to="/labo" label={t('nav.manipulationsLabo')} icon={Microscope} iconColorIdle="text-warning" onClick={closeSidebar} />
+
+          <NavSection>{t('nav.donnees')}</NavSection>
+          {DONNEES_ITEMS.map((item) => (
+            <NavItem key={item.path} to={item.path} label={item.label} icon={item.icon} onClick={closeSidebar} />
           ))}
 
           {canBypass(user?.role) && (
