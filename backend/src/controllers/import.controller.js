@@ -2296,4 +2296,13 @@ module.exports = {
   // conversion et de bornage que rien d'autre ne couvre (une date Excel mal
   // interprétée corrompt les données en silence, cf. toDate).
   __test__: { toDate, tronquer, nouveauJournal, parLots, compacterLignes, datePoseParDefaut, LONGUEURS_MAX, MAX_LOGS },
+  // Briques réutilisées par l'import des tiques (services/importTiques.js) :
+  // partagées plutôt que recopiées, pour que les deux imports gardent les
+  // mêmes règles (dates Excel, cloisonnement des projets, garde anti-ré-import).
+  __partage: {
+    toDate, projetIdentite, findOrCreateProjet, empreinteFichier,
+    decrireImportAnterieur, peutForcerReimport, nouveauJournal, messageErreurBdd,
+    parLots, compacterLignes, haversineKm, ajouterListesDeChoix,
+    TX_TIMEOUT_MS, TX_MAXWAIT_MS, MAX_OCTETS_FICHIER_A_CORRIGER, TAILLE_LOT_INSERT, TAILLE_LOT_IN,
+  },
 };

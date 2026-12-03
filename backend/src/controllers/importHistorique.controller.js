@@ -22,6 +22,10 @@ const LIMITE_MAX    = 50;
 // lecture d'entrées d'audit nécessaire pour reconstituer `limite` imports.
 const ENTREES_PAR_IMPORT = 5;
 
+// Entités d'audit écrites par les imports, et le type de spécimen de chacune.
+// Les tiques (2026-12-02) ont la leur : leur garde anti-ré-import est distincte.
+const TYPE_PAR_ENTITE = { ImportMoustiques: 'moustique', ImportTiques: 'tique' };
+
 /**
  * Regroupe des entrées d'audit (triées du plus récent au plus ancien) en
  * imports. Pur : testé à part.
@@ -34,6 +38,7 @@ function regrouperImports(entrees) {
     if (!parCle.has(cle)) {
       parCle.set(cle, {
         date:          e.createdAt,
+        type:          TYPE_PAR_ENTITE[e.entity] ?? 'moustique',
         auteur:        e.user ? `${e.user.prenom} ${e.user.nom}` : null,
         fichier:       v.fichier ?? null,
         // Compteurs du FICHIER, répétés à l'identique sur chaque entrée.
@@ -59,13 +64,13 @@ const listerImports = async (req, res) => {
 
   const entrees = await prisma.auditLog.findMany({
     where: {
-      entity: 'ImportMoustiques',
+      entity: { in: Object.keys(TYPE_PAR_ENTITE) },
       ...(tous ? {} : { userId: req.user.id }),
     },
     orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
     take:    limite * ENTREES_PAR_IMPORT + 1,
     select: {
-      id: true, userId: true, entityId: true, createdAt: true, newValues: true,
+      id: true, userId: true, entity: true, entityId: true, createdAt: true, newValues: true,
       user: { select: { nom: true, prenom: true } },
     },
   });
