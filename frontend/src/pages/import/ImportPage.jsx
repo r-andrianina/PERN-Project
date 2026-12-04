@@ -152,6 +152,8 @@ const getCodeLabels = (t) => ({
   PUITS_TEMOIN:             t('importPage.codePuitsTemoin'),
   TAXO_NIVEAU_GENRE:        t('importPage.codeTaxoNiveauGenre'),
   TAXO_ESPECE_NON_DETERMINEE: t('importPage.codeTaxoEspeceNonDeterminee'),
+  TAXO_RATTACHE_COMPLEXE:   t('importPage.codeTaxoRattacheComplexe'),
+  TAXO_COMPLEXE_INCONNU:    t('importPage.codeTaxoComplexeInconnu'),
   TAXO_SOURCES_DIVERGENTES: t('importPage.codeTaxoSourcesDivergentes'),
   SPLIT_PLAQUE:             t('importPage.codeSplitPlaque'),
   POSITION_INSUFFISANTE:    t('importPage.codePositionInsuffisante'),

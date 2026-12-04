@@ -41,7 +41,7 @@ const includeBase = {
     },
   },
   hote:      { include: { taxonomieHote: { select: { nom: true, niveau: true } } } },
-  taxonomie:    { include: { parent: { include: { parent: { include: { parent: true } } } } } },
+  taxonomie:    { include: { parent: { include: { parent: { include: { parent: { include: { parent: true } } } } } } } },
   solution:  { select: { id: true, nom: true } },
   container: { select: { id: true, code: true, type: true } },
 };

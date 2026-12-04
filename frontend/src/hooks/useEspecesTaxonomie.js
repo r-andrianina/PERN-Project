@@ -34,7 +34,10 @@ export function useEspecesTaxonomie(type, valeurCourante) {
   const chercherEspeces = useCallback(async (q) => {
     const r = await api.get('/dictionnaire/taxonomie-specimens', {
       params: {
-        type, niveau: 'espece', actif: 'true', light: 'true', limit: 50,
+        // Complexe et genre aussi (2026-12-04) : « An. gambiae s.l. » et
+        // « Culex sp. » sont des déterminations à part entière, qu'on doit
+        // pouvoir saisir sans les déguiser en espèce stricte.
+        type, niveau: 'complexe,espece,genre', actif: 'true', light: 'true', limit: 50,
         ...(q ? { search: q } : {}),
       },
     });

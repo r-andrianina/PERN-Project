@@ -29,9 +29,9 @@ describe('utils/taxoLabel', () => {
     expect(taxoLabel(node)).toBe('Anopheles gambiae arabiensis');
   });
 
-  it('genre (ou autre niveau) → juste le nom, sans le parent (pas de "Anophelinae Anopheles")', () => {
+  it('genre → « Genre sp. », sans le parent (pas de "Anophelinae Anopheles")', () => {
     const node = { niveau: 'genre', nom: 'Anopheles', parent: { niveau: 'sous_famille', nom: 'Anophelinae' } };
-    expect(taxoLabel(node)).toBe('Anopheles');
+    expect(taxoLabel(node)).toBe('Anopheles sp.');
   });
 
   it('famille sans parent → juste le nom', () => {
@@ -88,7 +88,7 @@ describe('utils/taxoLabel — sous-genre intermédiaire', () => {
 describe('utils/taxoLabel — decomposeTaxon', () => {
   it('sépare genre et espèce pour les colonnes du tableau', () => {
     expect(decomposeTaxon({ niveau: 'genre', nom: 'Eretmapodites', parent: { niveau: 'sous_famille', nom: 'Culicinae' } }))
-      .toEqual({ genre: 'Eretmapodites', espece: null });
+      .toEqual({ genre: 'Eretmapodites', espece: 'sp.' });
   });
 
   it('nœud absent → deux valeurs nulles', () => {
@@ -98,5 +98,23 @@ describe('utils/taxoLabel — decomposeTaxon', () => {
   it('taxon au-dessus du genre → exposé dans genre, jamais perdu', () => {
     expect(decomposeTaxon({ niveau: 'famille', nom: 'Culicidae' }))
       .toEqual({ genre: 'Culicidae', espece: null });
+  });
+});
+
+// Complexes (2026-12-04) — miroir exact des cas backend (taxonomyResolve.test.js).
+describe('utils/taxoLabel — complexes d\'espèces', () => {
+  const cellia   = { niveau: 'sous_genre', nom: 'Cellia', parent: { niveau: 'genre', nom: 'Anopheles' } };
+  const complexe = { niveau: 'complexe', nom: 'gambiae', parent: cellia };
+
+  it('complexe → « Anopheles gambiae s.l. »', () => {
+    expect(taxoLabel(complexe)).toBe('Anopheles gambiae s.l.');
+  });
+
+  it('espèce nominale dans son complexe → « s.s. »', () => {
+    expect(taxoLabel({ niveau: 'espece', nom: 'gambiae', parent: complexe })).toBe('Anopheles gambiae s.s.');
+  });
+
+  it('autre espèce du complexe → nom seul, genre retrouvé à travers complexe et sous-genre', () => {
+    expect(taxoLabel({ niveau: 'espece', nom: 'arabiensis', parent: complexe })).toBe('Anopheles arabiensis');
   });
 });

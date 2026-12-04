@@ -124,26 +124,49 @@ function normalizeKey(val) {
   return String(val).trim().toUpperCase().replace(/[\s-]+/g, '_');
 }
 
+// Qualificatif de détermination en fin de nom. Ils étaient tous RETIRÉS sans
+// trace jusqu'au 2026-12-04 : « An. gambiae s.l. » devenait l'espèce gambiae
+// au sens strict, ce qu'aucune identification morphologique ne permet
+// d'affirmer. Le qualificatif est désormais rendu à l'appelant :
+//   'sl' — sensu lato / complexe / groupe → rattacher au COMPLEXE ;
+//   'ss' — sensu stricto                   → l'espèce elle-même ;
+//   'sp' — espèce non déterminée           → le genre.
+const QUALIFICATIFS = [
+  [/\s+(s\.?\s?l\.?|sensu\s+lato|complexe?|groupe?|gp\.?|grp\.?)$/i, 'sl'],
+  [/\s+(s\.?\s?s\.?|sensu\s+stricto)$/i,                             'ss'],
+  [/\s+spp?\.?$/i,                                                   'sp'],
+];
+
 /**
- * Extrait genre + espèce depuis un nom scientifique.
- * Ignore les suffixes courants : sl, s.l., s.s., ss, complex, group, gp.,
- * ainsi que sp/sp./spp/spp. — convention entomologique standard pour
- * "espèce non déterminée sur le terrain" (le genre est identifié, pas
- * l'espèce) : ce n'est PAS une espèce à chercher dans le dictionnaire.
- * Le point final est optionnel ("sp" seul, sans point, est très courant en
- * saisie terrain). Ne matche jamais un morphotype numéroté comme "sp1"/"spA"
- * (l'ancre de fin de chaîne exige "sp"/"spp" seul, chiffre/lettre exclus).
+ * Sépare un qualificatif terminal (s.l., s.s., sp.…) du reste du nom.
+ * Ne matche jamais un morphotype numéroté comme "sp1"/"spA" : l'ancre de fin
+ * exige le qualificatif seul. Les motifs exigent un espace devant, d'où le
+ * préfixe ' ' : une colonne SPECIES réduite à "sp" doit aussi être reconnue.
+ * @returns {{ reste: string, qualificatif: 'sl'|'ss'|'sp'|null }}
+ */
+function separerQualificatif(texte) {
+  const s = ` ${String(texte ?? '').trim()}`;
+  for (const [re, q] of QUALIFICATIFS) {
+    if (re.test(s)) return { reste: s.replace(re, '').trim(), qualificatif: q };
+  }
+  return { reste: s.trim(), qualificatif: null };
+}
+
+/**
+ * Extrait genre + espèce + qualificatif depuis un nom scientifique.
+ * "sp"/"sp."/"spp" — convention entomologique standard pour "espèce non
+ * déterminée sur le terrain" (le genre est identifié, pas l'espèce) : ce
+ * n'est PAS une espèce à chercher dans le dictionnaire. Le point final est
+ * optionnel ("sp" seul, sans point, est très courant en saisie terrain).
  */
 function parseScientificName(name) {
-  if (!name) return { genus: null, species: null };
-  const clean = String(name)
-    .trim()
-    .replace(/\s+(sl|s\.l\.|s\.s\.|ss|complex|group|gp\.|grp\.|sensu\s+lato|sensu\s+stricto|spp?\.?)$/i, '')
-    .trim();
-  const parts = clean.split(/\s+/);
+  if (!name) return { genus: null, species: null, qualificatif: null };
+  const { reste, qualificatif } = separerQualificatif(name);
+  const parts = reste.split(/\s+/).filter(Boolean);
   return {
     genus:   parts[0] ? parts[0].trim() : null,
     species: parts[1] ? parts[1].trim() : null,
+    qualificatif,
   };
 }
 
@@ -365,12 +388,15 @@ function resolveTaxonInput({ genus, species, scientificName } = {}) {
   const g = genus         ? String(genus).trim()         : null;
   const s = species       ? String(species).trim()       : null;
   const sci = scientificName ? String(scientificName).trim() : null;
-  const parsed = sci ? parseScientificName(sci) : { genus: null, species: null };
+  const parsed = sci ? parseScientificName(sci) : { genus: null, species: null, qualificatif: null };
 
   // Repli : pas de colonne GENUS → on s'appuie sur le nom scientifique.
   if (!g) {
-    if (!parsed.genus) return { genus: null, species: null, source: null, conflit: null };
-    return { genus: parsed.genus, species: parsed.species, source: 'scientific_name', conflit: null };
+    if (!parsed.genus) return { genus: null, species: null, qualificatif: null, source: null, conflit: null };
+    return {
+      genus: parsed.genus, species: parsed.species, qualificatif: parsed.qualificatif,
+      source: 'scientific_name', conflit: null,
+    };
   }
 
   const memeGenre = parsed.genus && parsed.genus.toLowerCase() === g.toLowerCase();
@@ -380,9 +406,16 @@ function resolveTaxonInput({ genus, species, scientificName } = {}) {
 
   // Espèce : la colonne fait foi ; sinon complétion depuis le nom scientifique
   // uniquement si le genre concorde (sans quoi on mélangerait deux taxons).
-  const espece = s || (memeGenre ? parsed.species : null) || null;
+  // La colonne SPECIES peut porter son propre qualificatif (« gambiae s.l. »,
+  // « sp ») : il est lu exactement comme dans le nom scientifique.
+  const col = s ? separerQualificatif(s) : null;
+  const viaNomSci = !col && memeGenre;
+  const espece = (col ? col.reste || null : (viaNomSci ? parsed.species : null)) || null;
+  const qualificatif = col
+    ? (col.qualificatif ?? (memeGenre && parsed.species?.toLowerCase() === espece?.toLowerCase() ? parsed.qualificatif : null))
+    : (viaNomSci ? parsed.qualificatif : null);
 
-  return { genus: g, species: espece, source: 'columns', conflit };
+  return { genus: g, species: espece, qualificatif, source: 'columns', conflit };
 }
 
 /**
@@ -507,6 +540,6 @@ module.exports = {
   LIFESTAGE, SEX, COLLECTION_METHOD, PRESERVATIVE, ORGANISM_PART, BLOOD_MEAL, PARITE, INTERIEUR_EXTERIEUR,
   HEADER_ALIASES, KNOWN_COLUMNS, FIELD_COLUMNS,
   normalizeHeader, canonicalHeader, resolveTaxonInput, buildHeaderReport,
-  normalizeKey, parseScientificName, parseCatchId, clePiege, buildHeaderMap, cellValue, hasHeader,
+  normalizeKey, parseScientificName, separerQualificatif, parseCatchId, clePiege, buildHeaderMap, cellValue, hasHeader,
   normalizeCellValue,
 };

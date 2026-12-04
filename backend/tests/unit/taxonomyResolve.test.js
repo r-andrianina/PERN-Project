@@ -45,10 +45,33 @@ describe('taxonomyResolve/decomposeTaxon', () => {
     expect(decomposeTaxon(n)).toEqual({ genre: 'Aedes', espece: 'mariae xyz' });
   });
 
-  it('identification au genre seul : espèce nulle, pas le nom du parent', () => {
+  it('identification au genre seul : « sp. », jamais le nom du parent', () => {
     const n = { niveau: 'genre', nom: 'Eretmapodites', parent: { niveau: 'sous_famille', nom: 'Culicinae' } };
-    expect(decomposeTaxon(n)).toEqual({ genre: 'Eretmapodites', espece: null });
-    expect(libelleTaxonomie(n)).toBe('Eretmapodites');
+    expect(decomposeTaxon(n)).toEqual({ genre: 'Eretmapodites', espece: 'sp.' });
+    expect(libelleTaxonomie(n)).toBe('Eretmapodites sp.');
+  });
+
+  // Complexes (2026-12-04) : une détermination au complexe ne doit jamais
+  // s'afficher comme l'espèce au sens strict.
+  describe('complexes d\'espèces', () => {
+    const cellia   = { niveau: 'sous_genre', nom: 'Cellia', parent: { niveau: 'genre', nom: 'Anopheles' } };
+    const complexe = { niveau: 'complexe', nom: 'gambiae', parent: cellia };
+
+    it('complexe → « gambiae s.l. »', () => {
+      expect(decomposeTaxon(complexe)).toEqual({ genre: 'Anopheles', espece: 'gambiae s.l.' });
+    });
+
+    it('espèce nominale rangée dans son complexe → « gambiae s.s. »', () => {
+      expect(libelleTaxonomie({ niveau: 'espece', nom: 'gambiae', parent: complexe })).toBe('Anopheles gambiae s.s.');
+    });
+
+    it('autre espèce du complexe → son nom seul, genre retrouvé à travers complexe et sous-genre', () => {
+      expect(libelleTaxonomie({ niveau: 'espece', nom: 'arabiensis', parent: complexe })).toBe('Anopheles arabiensis');
+    });
+
+    it('espèce hors complexe → sans qualificatif', () => {
+      expect(libelleTaxonomie({ niveau: 'espece', nom: 'gambiae', parent: cellia })).toBe('Anopheles gambiae');
+    });
   });
 
   it('taxon au-dessus du genre : exposé plutôt que perdu', () => {

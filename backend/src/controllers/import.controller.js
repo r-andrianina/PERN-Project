@@ -24,6 +24,7 @@ const {
 } = require('../utils/importMappings');
 const { getAccessibleProjetIds, assertProjetAccessible } = require('../utils/access');
 const { buildAuditData, notifierActivite, ACTIONS } = require('../utils/audit');
+const { resoudreEspeceOuComplexe } = require('../utils/taxonomyResolve');
 const { parseTrancheHoraire } = require('../utils/trancheHoraire');
 const { nouveauRegistre, enregistrerTube, tubesHorsProtocole } = require('../utils/protocoleTube');
 const { lireReperesPieges } = require('../utils/feuilleGps');
@@ -400,30 +401,20 @@ const TYPE_IMPORT = 'moustique';
 // garantit que les nœuds créés à la main portent un type.
 const TYPE_COMPATIBLE = [{ type: TYPE_IMPORT }, { type: null }];
 
-async function resoudreTaxonomie(db, genus, species) {
+async function resoudreTaxonomie(db, genus, species, qualificatif = null) {
   if (!genus) return null;
 
   if (species) {
-    const espece = await db.taxonomieSpecimen.findFirst({
-      where: {
-        niveau: 'espece',
-        nom: { equals: species, mode: 'insensitive' },
-        actif: true,
-        AND: [
-          { OR: TYPE_COMPATIBLE },
-          // Le parent direct d'une espèce est soit le genre, soit un sous-genre
-          // intermédiaire (ex: Anopheles (Cellia) coustani) — il faut vérifier les
-          // deux, sinon toute espèce rattachée via un sous-genre retombe à tort au
-          // niveau genre.
-          { OR: [
-            { parent: { niveau: 'genre', nom: { equals: genus, mode: 'insensitive' } } },
-            { parent: { niveau: 'sous_genre', parent: { niveau: 'genre', nom: { equals: genus, mode: 'insensitive' } } } },
-          ] },
-        ],
-      },
-      select: { id: true, niveau: true },
+    // Espèce ou complexe, selon le qualificatif (s.l./s.s.) — cf.
+    // resoudreEspeceOuComplexe. Couvre aussi les espèces rangées sous un
+    // sous-genre (Anopheles (Cellia) coustani) ou dans un complexe.
+    const noeud = await resoudreEspeceOuComplexe(db, {
+      genre:  { niveau: 'genre', nom: { equals: genus, mode: 'insensitive' } },
+      espece: species,
+      qualificatif,
+      filtre: { OR: TYPE_COMPATIBLE },
     });
-    if (espece) return espece;
+    if (noeud) return noeud;
   }
 
   return db.taxonomieSpecimen.findFirst({
@@ -435,6 +426,40 @@ async function resoudreTaxonomie(db, genus, species) {
     },
     select: { id: true, niveau: true },
   });
+}
+
+/**
+ * Messages du rapport selon le nœud retenu — partagés par l'import et
+ * l'aperçu, qui doivent annoncer la même chose.
+ *
+ *  - genre, espèce saisie        → avertissement : l'espèce est introuvable ;
+ *  - genre, rien ou « sp. »      → info : non déterminée sur le terrain, normal ;
+ *  - complexe, nom sans mention  → info : on dit pourquoi « gambiae » est
+ *    devenu « gambiae s.l. », et comment demander l'espèce stricte ;
+ *  - espèce alors que « s.l. »   → avertissement : aucun complexe de ce nom
+ *    dans le dictionnaire, la fiche porte l'espèce faute de mieux.
+ * @returns {{niveau: string, code: string, raison: string}[]}
+ */
+function messagesResolutionTaxo(taxo, { taxoLabel, species, qualificatif }) {
+  if (!taxo) return [];
+  if (taxo.niveau === 'genre') {
+    return species
+      ? [{ niveau: 'avertissement', code: 'TAXO_NIVEAU_GENRE',
+        raison: `"${taxoLabel}" résolu au genre uniquement — espèce "${species}" introuvable dans le dictionnaire` }]
+      : [{ niveau: 'info', code: 'TAXO_ESPECE_NON_DETERMINEE',
+        raison: `"${taxoLabel}" — espèce non déterminée sur le terrain, rattaché au genre (sp.)` }];
+  }
+  if (taxo.niveau === 'complexe' && qualificatif !== 'sl') {
+    return [{ niveau: 'info', code: 'TAXO_RATTACHE_COMPLEXE',
+      raison: `"${taxoLabel}" rattaché au complexe ${species} s.l. — la morphologie ne distingue pas les espèces du complexe. `
+        + `Écrire « ${species} s.s. » pour l'espèce au sens strict (identification moléculaire)` }];
+  }
+  if (taxo.niveau === 'espece' && qualificatif === 'sl') {
+    return [{ niveau: 'avertissement', code: 'TAXO_COMPLEXE_INCONNU',
+      raison: `"${taxoLabel}" : aucun complexe « ${species} » dans le dictionnaire — rattaché à l'espèce ${species}. `
+        + 'Créez le complexe dans le dictionnaire pour distinguer s.l. et s.s.' }];
+  }
+  return [];
 }
 
 /**
@@ -1139,7 +1164,7 @@ const importMoustiques = async (req, res) => {
         // Deux formats acceptés : nom scientifique complet, ou colonnes GENUS
         // [+ SPECIES] — cf. resolveTaxonInput pour la règle de priorité.
         const sciName = toString(cellValue(row, hMap, ...COL.nomScientifique));
-        const { genus, species, conflit } = resolveTaxonInput({
+        const { genus, species, qualificatif, conflit } = resolveTaxonInput({
           genus:          toString(cellValue(row, hMap, ...COL.genre)),
           species:        toString(cellValue(row, hMap, ...COL.espece)),
           scientificName: sciName,
@@ -1161,29 +1186,13 @@ const importMoustiques = async (req, res) => {
           continue;
         }
 
-        const taxoKey = `${genus}_${species}`;
+        const taxoKey = `${genus}_${species}_${qualificatif ?? ''}`;
         if (!taxoCache.has(taxoKey)) {
-          const t = await resoudreTaxonomie(tx, genus, species);
+          const t = await resoudreTaxonomie(tx, genus, species, qualificatif);
           taxoCache.set(taxoKey, t);
-          // Avertissement unique par nom scientifique quand on tombe au niveau genre —
-          // mais seulement si une espèce a réellement été saisie et non trouvée
-          // (mérite attention). "sp"/"sp." (déjà retiré de `species` par
-          // parseScientificName) veut dire "non déterminée sur le terrain" — un
-          // résultat normal, pas une erreur : simple ligne info, pas d'avertissement.
-          if (t?.niveau === 'genre') {
-            if (species) {
-              logs.push({
-                ligne: rn, idTerrain: idTerrain || `ligne_${rn}`, niveau: 'avertissement',
-                code: 'TAXO_NIVEAU_GENRE',
-                raison: `"${taxoLabel}" résolu au genre uniquement — espèce "${species}" introuvable dans le dictionnaire`,
-              });
-            } else {
-              logs.push({
-                ligne: rn, idTerrain: idTerrain || `ligne_${rn}`, niveau: 'info',
-                code: 'TAXO_ESPECE_NON_DETERMINEE',
-                raison: `"${taxoLabel}" — espèce non déterminée sur le terrain, rattaché au genre`,
-              });
-            }
+          // Un message par nom scientifique distinct, pas par ligne.
+          for (const m of messagesResolutionTaxo(t, { taxoLabel, species, qualificatif })) {
+            logs.push({ ligne: rn, idTerrain: idTerrain || `ligne_${rn}`, ...m });
           }
         }
         const taxo = taxoCache.get(taxoKey);
@@ -1898,7 +1907,7 @@ async function analyserFichier(req) {
     const idTerrain    = toString(cellValue(row, hMap, ...COL.idTerrain));
     const ordreMission = toString(cellValue(row, hMap, ...COL.ordreMission));
     const sciName      = toString(cellValue(row, hMap, ...COL.nomScientifique));
-    const { genus, species, conflit } = resolveTaxonInput({
+    const { genus, species, qualificatif, conflit } = resolveTaxonInput({
       genus:          toString(cellValue(row, hMap, ...COL.genre)),
       species:        toString(cellValue(row, hMap, ...COL.espece)),
       scientificName: sciName,
@@ -1970,21 +1979,16 @@ async function analyserFichier(req) {
     // 2. Taxonomie — via le même résolveur que l'import (resoudreTaxonomie),
     // pour que l'aperçu et l'import ne puissent plus rendre deux verdicts.
     if (genus) {
-      const taxoKey = `${genus}_${species}`;
+      const taxoKey = `${genus}_${species}_${qualificatif ?? ''}`;
       if (!taxoCache.has(taxoKey)) {
-        taxoCache.set(taxoKey, await resoudreTaxonomie(prisma, genus, species));
+        taxoCache.set(taxoKey, await resoudreTaxonomie(prisma, genus, species, qualificatif));
       }
       const taxo = taxoCache.get(taxoKey);
       if (!taxo) {
         addLog('erreur', 'TAXONOMIE_INTROUVABLE', await messageTaxonomieIntrouvable(prisma, taxoLabel, genus, species));
-      } else if (taxo.niveau === 'genre') {
-        // cf. importMoustiques — même distinction : "sp"/"sp." (déjà retiré de
-        // `species`) veut dire non déterminée sur le terrain (normal, info),
-        // pas une vraie espèce introuvable (mérite un avertissement).
-        if (species) {
-          addLog('avertissement', 'TAXO_NIVEAU_GENRE', `"${taxoLabel}" résolu au genre uniquement — espèce "${species}" introuvable`);
-        } else {
-          addLog('info', 'TAXO_ESPECE_NON_DETERMINEE', `"${taxoLabel}" — espèce non déterminée sur le terrain, rattaché au genre`);
+      } else {
+        for (const m of messagesResolutionTaxo(taxo, { taxoLabel, species, qualificatif })) {
+          addLog(m.niveau, m.code, m.raison);
         }
       }
     }
