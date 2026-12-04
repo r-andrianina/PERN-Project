@@ -15,7 +15,7 @@ const taxoLabel = libelleTaxonomie;
 // GET /api/v1/carte/specimens
 const getSpecimens = async (req, res) => {
   const autorises = BYPASS_ROLES.includes(req.user.role)
-    ? ['moustique', 'tique', 'puce']
+    ? ['moustique', 'tique', 'puce', 'phlebotome', 'culicoide']
     : (req.user.specimensAutorises || []);
 
   if (autorises.length === 0) return res.json({ points: [] });
@@ -52,7 +52,7 @@ const getSpecimens = async (req, res) => {
         },
       },
       typeMethode: { select: { nom: true, code: true } },
-      _count:      { select: { moustiques: true, tiques: true, puces: true } },
+      _count:      { select: { moustiques: true, tiques: true, puces: true, phlebotomes: true, culicoides: true } },
     },
   });
 
@@ -70,7 +70,7 @@ const getSpecimens = async (req, res) => {
     methodeId: x.methodeId,
   });
 
-  const [rawMoustiques, rawTiques, rawPuces] = await Promise.all([
+  const [rawMoustiques, rawTiques, rawPuces, rawPhlebotomes, rawCulicoides] = await Promise.all([
     autorises.includes('moustique')
       ? prisma.moustique.findMany({ where: { methodeId: { in: methodeIds } }, include, orderBy: { createdAt: 'desc' } })
       : [],
@@ -79,6 +79,12 @@ const getSpecimens = async (req, res) => {
       : [],
     autorises.includes('puce')
       ? prisma.puce.findMany({ where: { methodeId: { in: methodeIds } }, include, orderBy: { createdAt: 'desc' } })
+      : [],
+    autorises.includes('phlebotome')
+      ? prisma.phlebotome.findMany({ where: { methodeId: { in: methodeIds } }, include, orderBy: { createdAt: 'desc' } })
+      : [],
+    autorises.includes('culicoide')
+      ? prisma.culicoide.findMany({ where: { methodeId: { in: methodeIds } }, include, orderBy: { createdAt: 'desc' } })
       : [],
   ]);
 
@@ -91,6 +97,8 @@ const getSpecimens = async (req, res) => {
   const moustiquesMap = byMethode(rawMoustiques);
   const tiquesMap     = byMethode(rawTiques);
   const pucesMap      = byMethode(rawPuces);
+  const phlebotomesMap = byMethode(rawPhlebotomes);
+  const culicoidesMap  = byMethode(rawCulicoides);
 
   const points = methodes.map(m => {
     const specimens = {};
@@ -103,6 +111,12 @@ const getSpecimens = async (req, res) => {
     }
     if (autorises.includes('puce') && m._count.puces > 0) {
       specimens.puce = { total: m._count.puces, items: (pucesMap[m.id] || []).slice(0, 3) };
+    }
+    if (autorises.includes('phlebotome') && m._count.phlebotomes > 0) {
+      specimens.phlebotome = { total: m._count.phlebotomes, items: (phlebotomesMap[m.id] || []).slice(0, 3) };
+    }
+    if (autorises.includes('culicoide') && m._count.culicoides > 0) {
+      specimens.culicoide = { total: m._count.culicoides, items: (culicoidesMap[m.id] || []).slice(0, 3) };
     }
 
     const totalVisible = Object.values(specimens).reduce((s, v) => s + (v?.total || 0), 0);

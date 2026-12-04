@@ -5,7 +5,7 @@ const { statutMission } = require('../utils/missionStatut');
 
 // Les quatre tables de spécimens portent toutes une `methodeId`, mais aucune
 // relation ne les réunit : il faut les interroger une par une.
-const MODELES_SPECIMENS = ['moustique', 'tique', 'puce', 'autreSpecimen'];
+const MODELES_SPECIMENS = ['moustique', 'tique', 'puce', 'phlebotome', 'culicoide', 'autreSpecimen'];
 
 /**
  * Ajoute à chaque mission son `statut` dérivé, plus les deux compteurs dont il
@@ -70,7 +70,7 @@ const INCLUDE_DETAIL = {
           typeMethode:       { select: { id: true, code: true, nom: true } },
           typeHabitat:       { select: { id: true, nom: true } },
           typeEnvironnement: { select: { id: true, nom: true } },
-          _count:            { select: { moustiques: true, tiques: true, puces: true, autresSpecimens: true } },
+          _count:            { select: { moustiques: true, tiques: true, puces: true, phlebotomes: true, culicoides: true, autresSpecimens: true } },
         },
         orderBy: { createdAt: 'asc' },
       },

@@ -42,7 +42,7 @@ const INCLUDE_LIST = {
 const INCLUDE_DETAIL = {
   mission: { include: { projet: { select: { id: true, code: true, nom: true } } } },
   methodes: {
-    include: { _count: { select: { moustiques: true, tiques: true, puces: true } } },
+    include: { _count: { select: { moustiques: true, tiques: true, puces: true, phlebotomes: true, culicoides: true } } },
     orderBy: { createdAt: 'asc' },
   },
   contacts: { orderBy: { id: 'asc' } },

@@ -33,11 +33,15 @@ const TYPE_COLOR = {
   moustique: 'bg-specimen-moustique',
   tique:     'bg-specimen-tique',
   puce:      'bg-specimen-puce',
+  phlebotome: 'bg-specimen-phlebotome',
+  culicoide:  'bg-specimen-culicoide',
 };
 const TYPE_PLURAL = {
   moustique: 'dashboard.moustiques',
   tique:     'dashboard.tiques',
   puce:      'dashboard.puces',
+  phlebotome: 'dashboard.phlebotomes',
+  culicoide:  'dashboard.culicoides',
 };
 
 
@@ -519,7 +523,9 @@ export default function MissionDetail() {
     const moustique  = methodes.reduce((s, m) => s + (m._count?.moustiques ?? 0), 0);
     const tique      = methodes.reduce((s, m) => s + (m._count?.tiques     ?? 0), 0);
     const puce       = methodes.reduce((s, m) => s + (m._count?.puces      ?? 0), 0);
-    return { moustique, tique, puce, total: moustique + tique + puce };
+    const phlebotome = methodes.reduce((s, m) => s + (m._count?.phlebotomes ?? 0), 0);
+    const culicoide  = methodes.reduce((s, m) => s + (m._count?.culicoides  ?? 0), 0);
+    return { moustique, tique, puce, phlebotome, culicoide, total: moustique + tique + puce + phlebotome + culicoide };
   }, [mission]);
 
   const totalMethodes = useMemo(
@@ -759,7 +765,7 @@ export default function MissionDetail() {
                         <div className="space-y-1">
                           {l.methodes.map((m) => {
                             const identifiant = m.typeMethode ? `${m.typeMethode.code}_${m.numero}` : `#${m.id}`;
-                            const specimensTotal = (m._count?.moustiques ?? 0) + (m._count?.tiques ?? 0) + (m._count?.puces ?? 0);
+                            const specimensTotal = (m._count?.moustiques ?? 0) + (m._count?.tiques ?? 0) + (m._count?.puces ?? 0) + (m._count?.phlebotomes ?? 0) + (m._count?.culicoides ?? 0);
                             // Position propre au piège si précisée, sinon héritée de la localité.
                             const lat = m.latitude  ?? l.latitude;
                             const lng = m.longitude ?? l.longitude;
@@ -897,7 +903,7 @@ export default function MissionDetail() {
               </p>
             ) : (
               <div className="space-y-2.5">
-                {(['moustique', 'tique', 'puce']).filter(st => specimenStats[st] > 0).map(type => (
+                {(['moustique', 'tique', 'puce', 'phlebotome', 'culicoide']).filter(st => specimenStats[st] > 0).map(type => (
                   <div key={type}>
                     <div className="flex items-center justify-between text-xs mb-1">
                       <span className="text-fg-muted">{t(TYPE_PLURAL[type])}</span>

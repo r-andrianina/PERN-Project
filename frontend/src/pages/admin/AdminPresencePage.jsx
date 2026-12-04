@@ -36,6 +36,8 @@ const getSpecimenCfg = (t) => [
   { key: 'moustique', label: t('adminPresencePage.specimenMoustiques'), color: 'text-specimen-moustique', bg: 'bg-specimen-moustique/10', border: 'border-specimen-moustique/30' },
   { key: 'tique',     label: t('adminPresencePage.specimenTiques'),     color: 'text-specimen-tique',     bg: 'bg-specimen-tique/10',     border: 'border-specimen-tique/30'     },
   { key: 'puce',      label: t('adminPresencePage.specimenPuces'),      color: 'text-specimen-puce',      bg: 'bg-specimen-puce/10',      border: 'border-specimen-puce/30'      },
+  { key: 'phlebotome', label: t('adminPresencePage.specimenPhlebotomes'), color: 'text-specimen-phlebotome', bg: 'bg-specimen-phlebotome/10', border: 'border-specimen-phlebotome/30' },
+  { key: 'culicoide',  label: t('adminPresencePage.specimenCulicoides'),  color: 'text-specimen-culicoide',  bg: 'bg-specimen-culicoide/10',  border: 'border-specimen-culicoide/30'  },
 ];
 
 const initials = (u) => `${u?.prenom?.[0] ?? ''}${u?.nom?.[0] ?? ''}`.toUpperCase();
