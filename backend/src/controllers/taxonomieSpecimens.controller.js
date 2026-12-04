@@ -1,12 +1,12 @@
 // backend/src/controllers/taxonomieSpecimens.controller.js
-// Référentiel hiérarchique : ordre → famille → sous_famille → genre → sous_genre → espece → sous_espece
+// Référentiel hiérarchique : ordre → famille → sous_famille → genre → sous_genre → [complexe] → espece → sous_espece
 
 const prisma = require('../config/prisma');
 const { logAudit, ACTIONS } = require('../utils/audit');
 
 const ENTITY = 'TaxonomieSpecimen';
 
-const NIVEAUX = ['ordre', 'famille', 'sous_famille', 'genre', 'sous_genre', 'espece', 'sous_espece'];
+const NIVEAUX = ['ordre', 'famille', 'sous_famille', 'genre', 'sous_genre', 'complexe', 'espece', 'sous_espece'];
 
 // Pour chaque niveau, le niveau parent autorisé (null = racine).
 const PARENT_LEVEL = {
@@ -15,7 +15,10 @@ const PARENT_LEVEL = {
   sous_famille: 'famille',
   genre:        ['famille', 'sous_famille'],
   sous_genre:   'genre',
-  espece:       ['genre', 'sous_genre'],
+  // Complexe d'espèces sœurs (An. gambiae s.l.), facultatif : sous le genre ou
+  // le sous-genre, et il ne contient que des espèces (2026-12-04).
+  complexe:     ['genre', 'sous_genre'],
+  espece:       ['genre', 'sous_genre', 'complexe'],
   sous_espece:  'espece',
 };
 
@@ -78,10 +81,21 @@ const checkDuplicate = async ({ niveau, nom, parentId, type, excludeId }) => {
 // l'exprimer ici.
 const LIMITE_MAX = 500;
 
+// Ce qu'il faut charger pour remonter d'une espèce jusqu'à son genre.
+const NOEUD = { id: true, niveau: true, nom: true };
+const PARENT_SUR_3_NIVEAUX = {
+  select: { ...NOEUD, parent: { select: { ...NOEUD, parent: { select: NOEUD } } } },
+};
+
 const list = async (req, res) => {
   const { niveau, type, parentId, actif, search, light, limit } = req.query;
   const where = {};
-  if (niveau)               where.niveau   = niveau;
+  // Liste séparée par des virgules : les sélecteurs d'espèce demandent
+  // « espece,complexe,genre » pour proposer aussi gambiae s.l. et Culex sp.
+  if (niveau) {
+    const niveaux = niveau.split(',').map((s) => s.trim()).filter((n) => NIVEAUX.includes(n));
+    where.niveau = niveaux.length > 1 ? { in: niveaux } : (niveaux[0] ?? niveau);
+  }
   if (type) {
     const types = type.split(',').map((s) => s.trim()).filter(Boolean);
     where.type = types.length > 1 ? { in: types } : types[0];
@@ -99,17 +113,14 @@ const list = async (req, res) => {
     ...(estLeger
       ? { select: {
           id: true, niveau: true, nom: true, type: true, parentId: true,
-          // DEUX niveaux de parent, pas un. Le libellé « Genre espèce » se
+          // TROIS niveaux de parent. Le libellé « Genre espèce » se
           // construit en remontant jusqu'au rang `genre` : 412 des 475
           // moustiques ont leur espèce rattachée à un SOUS-GENRE, et s'arrêter
           // au parent direct affiche « Stegomyia aegypti » au lieu d'« Aedes
           // aegypti » — faux, mais plausible. Cf. frontend/utils/taxoLabel.js.
-          parent: {
-            select: {
-              id: true, niveau: true, nom: true,
-              parent: { select: { id: true, niveau: true, nom: true } },
-            },
-          },
+          // Le troisième vient du complexe (espece › complexe › sous_genre ›
+          // genre, 2026-12-04).
+          parent: PARENT_SUR_3_NIVEAUX,
         } }
       : { include: {
           parent:  { select: { id: true, niveau: true, nom: true } },
@@ -157,7 +168,7 @@ const getOne = async (req, res) => {
   const item = await prisma.taxonomieSpecimen.findUnique({
     where: { id },
     include: {
-      parent:    { select: { id: true, niveau: true, nom: true, parent: { select: { id: true, niveau: true, nom: true } } } },
+      parent:    PARENT_SUR_3_NIVEAUX,
       enfants:   { orderBy: [{ niveau: 'asc' }, { nom: 'asc' }] },
       synonymes: { select: { id: true, nom: true, auteur: true, annee: true } },
       _count:    { select: { moustiques: true, tiques: true, puces: true, autresSpecimens: true } },

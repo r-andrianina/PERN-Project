@@ -43,6 +43,11 @@ enum NiveauTaxonomique {
   sous_famille
   genre
   sous_genre
+  // Complexe / groupe d'espèces sœurs indistinguables en morphologie
+  // (Anopheles gambiae s.l.). Entre sous_genre et espece depuis le 2026-12-04 :
+  // une fiche « s.l. » s'y rattache au lieu d'être comptée comme l'espèce
+  // nominale au sens strict. Spécimens seulement — les hôtes ne l'utilisent pas.
+  complexe
   espece
   sous_espece
 }

@@ -46,6 +46,8 @@ Projet → Mission → Localité → MethodeCollecte → Specimen (Moustique | T
 
 Specimens are always linked to a `MethodeCollecte`, never directly to a Localité or Mission. Hôtes (host animals) are linked to `MethodeCollecte` as well, and tiques/puces can optionally reference a Hôte.
 
+**Taxonomy levels** (`NiveauTaxonomique`): ordre › famille › sous_famille › genre › sous_genre › **complexe** › espece › sous_espece. `complexe` (since 2026-12-04) holds sibling species morphology cannot separate (An. gambiae s.l.). A specimen on a complexe displays « s.l. », the nominal species inside it « s.s. », a genus-only identification « sp. » — one rule, mirrored in `backend/src/utils/taxonomyResolve.js` (`decomposeTaxon`) and `frontend/src/utils/taxoLabel.js`. Import: a plain name or « s.l. » resolves to the complex when one exists, « s.s. » to the species (`resoudreEspeceOuComplexe`). Any include that must reach the genus needs 4 parent levels (`TAXONOMIE_INCLUDE`).
+
 ### Backend (`backend/`)
 
 - **Entry**: `server.js` → `src/app.js`

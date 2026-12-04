@@ -32,9 +32,12 @@ const TOUS_TYPES = ['moustique', 'tique', 'puce', 'autre'];
 // Le nom passe par `taxoLabel`, qui remonte au rang `genre` — un `parent.nom`
 // brut donnerait le sous-genre (« Stegomyia aegypti ») sur les 412 moustiques
 // dont l'espèce est rattachée à un sous-genre.
+// Filtre = le nœud ET tous ses descendants. Un genre y est donc « tout
+// Culex », pas « Culex sp. » : on affiche son nom nu. Un complexe garde
+// « s.l. », qui dit exactement ce qu'il couvre.
 const optionTaxonomie = (tax) => ({
   value: tax.id,
-  label: `[${tax.niveau}] ${taxoLabel(tax) || tax.nom}`,
+  label: `[${tax.niveau}] ${(tax.niveau === 'genre' || tax.niveau === 'sous_genre' ? tax.nom : taxoLabel(tax)) || tax.nom}`,
 });
 
 const SEXE_TONE  = { M: 'info', F: 'danger', inconnu: 'default' };

@@ -84,12 +84,12 @@ describe('importMappings/canonicalHeader', () => {
 describe('importMappings/resolveTaxonInput', () => {
   it('utilise SCIENTIFIC_NAME quand GENUS est absent (repli)', () => {
     expect(resolveTaxonInput({ scientificName: 'Anopheles gambiae' }))
-      .toEqual({ genus: 'Anopheles', species: 'gambiae', source: 'scientific_name', conflit: null });
+      .toEqual({ genus: 'Anopheles', species: 'gambiae', qualificatif: null, source: 'scientific_name', conflit: null });
   });
 
   it('privilégie les colonnes GENUS/SPECIES sur SCIENTIFIC_NAME', () => {
     const r = resolveTaxonInput({ genus: 'Anopheles', species: 'gambiae', scientificName: 'Anopheles gambiae' });
-    expect(r).toEqual({ genus: 'Anopheles', species: 'gambiae', source: 'columns', conflit: null });
+    expect(r).toEqual({ genus: 'Anopheles', species: 'gambiae', qualificatif: null, source: 'columns', conflit: null });
   });
 
   it('complète l\'espèce depuis SCIENTIFIC_NAME si SPECIES est vide ET le genre concorde', () => {
@@ -113,13 +113,33 @@ describe('importMappings/resolveTaxonInput', () => {
 
   it('gère le suffixe "sp" via SCIENTIFIC_NAME — genre seul, sans conflit', () => {
     expect(resolveTaxonInput({ scientificName: 'Culex sp' }))
-      .toEqual({ genus: 'Culex', species: null, source: 'scientific_name', conflit: null });
+      .toEqual({ genus: 'Culex', species: null, qualificatif: 'sp', source: 'scientific_name', conflit: null });
   });
 
   it('retourne une résolution vide si aucune source n\'est exploitable', () => {
     expect(resolveTaxonInput({}))
-      .toEqual({ genus: null, species: null, source: null, conflit: null });
+      .toEqual({ genus: null, species: null, qualificatif: null, source: null, conflit: null });
     expect(resolveTaxonInput({ genus: '  ', scientificName: '' }).genus).toBeNull();
+  });
+
+  // Complexes (2026-12-04) : le qualificatif ne doit plus se perdre en route.
+  it('lit le qualificatif porté par la colonne SPECIES', () => {
+    expect(resolveTaxonInput({ genus: 'Anopheles', species: 'gambiae s.l.' }))
+      .toMatchObject({ species: 'gambiae', qualificatif: 'sl' });
+    expect(resolveTaxonInput({ genus: 'Anopheles', species: 'gambiae ss' }))
+      .toMatchObject({ species: 'gambiae', qualificatif: 'ss' });
+    expect(resolveTaxonInput({ genus: 'Culex', species: 'sp' }))
+      .toMatchObject({ species: null, qualificatif: 'sp' });
+  });
+
+  it('reprend le qualificatif de SCIENTIFIC_NAME quand SPECIES donne la même espèce sans mention', () => {
+    expect(resolveTaxonInput({ genus: 'Anopheles', species: 'gambiae', scientificName: 'Anopheles gambiae s.l.' }))
+      .toMatchObject({ species: 'gambiae', qualificatif: 'sl' });
+  });
+
+  it('n\'applique PAS le qualificatif de SCIENTIFIC_NAME à une autre espèce', () => {
+    expect(resolveTaxonInput({ genus: 'Anopheles', species: 'funestus', scientificName: 'Anopheles gambiae s.l.' }))
+      .toMatchObject({ species: 'funestus', qualificatif: null });
   });
 });
 
@@ -146,50 +166,56 @@ describe('importMappings/buildHeaderReport', () => {
 
 describe('importMappings/parseScientificName', () => {
   it('extrait genre + espèce depuis un binôme simple', () => {
-    expect(parseScientificName('Anopheles gambiae')).toEqual({ genus: 'Anopheles', species: 'gambiae' });
+    expect(parseScientificName('Anopheles gambiae')).toEqual({ genus: 'Anopheles', species: 'gambiae', qualificatif: null });
   });
 
   it('retourne genus seul si un seul mot', () => {
-    expect(parseScientificName('Anopheles')).toEqual({ genus: 'Anopheles', species: null });
+    expect(parseScientificName('Anopheles')).toEqual({ genus: 'Anopheles', species: null, qualificatif: null });
   });
 
   it('retourne null/null pour une entrée vide', () => {
-    expect(parseScientificName('')).toEqual({ genus: null, species: null });
-    expect(parseScientificName(null)).toEqual({ genus: null, species: null });
+    expect(parseScientificName('')).toEqual({ genus: null, species: null, qualificatif: null });
+    expect(parseScientificName(null)).toEqual({ genus: null, species: null, qualificatif: null });
   });
 
+  // Ces suffixes étaient RETIRÉS sans trace jusqu'au 2026-12-04 : « gambiae
+  // s.l. » et « gambiae s.s. » donnaient la même chose. Le qualificatif est
+  // désormais rendu, pour rattacher le s.l. au complexe.
   it.each([
-    'Anopheles gambiae s.l.',
-    'Anopheles gambiae s.l',
-    'Anopheles gambiae s.s.',
-    'Anopheles gambiae ss',
-    'Anopheles gambiae complex',
-    'Anopheles gambiae group',
-    'Anopheles gambiae gp.',
-    'Anopheles gambiae grp.',
-    'Anopheles gambiae sensu lato',
-    'Anopheles gambiae sensu stricto',
-  ])('retire le suffixe taxonomique courant : "%s"', (input) => {
-    expect(parseScientificName(input)).toEqual({ genus: 'Anopheles', species: 'gambiae' });
+    ['Anopheles gambiae s.l.', 'sl'],
+    ['Anopheles gambiae s.l', 'sl'],
+    ['Anopheles gambiae s. l.', 'sl'],
+    ['Anopheles gambiae sl', 'sl'],
+    ['Anopheles gambiae complex', 'sl'],
+    ['Anopheles gambiae complexe', 'sl'],
+    ['Anopheles gambiae group', 'sl'],
+    ['Anopheles gambiae gp.', 'sl'],
+    ['Anopheles gambiae grp.', 'sl'],
+    ['Anopheles gambiae sensu lato', 'sl'],
+    ['Anopheles gambiae s.s.', 'ss'],
+    ['Anopheles gambiae ss', 'ss'],
+    ['Anopheles gambiae sensu stricto', 'ss'],
+  ])('sépare le qualificatif : "%s" → %s', (input, q) => {
+    expect(parseScientificName(input)).toEqual({ genus: 'Anopheles', species: 'gambiae', qualificatif: q });
   });
 
   it.each([
     'Anopheles sp', 'Anopheles sp.', 'Anopheles spp', 'Anopheles spp.', 'Anopheles SP',
-  ])('retire "sp"/"sp."/"spp"/"spp." (espèce non déterminée sur le terrain) — genre seul : "%s"', (input) => {
-    expect(parseScientificName(input)).toEqual({ genus: 'Anopheles', species: null });
+  ])('"sp"/"sp."/"spp"/"spp." (espèce non déterminée sur le terrain) — genre seul : "%s"', (input) => {
+    expect(parseScientificName(input)).toEqual({ genus: 'Anopheles', species: null, qualificatif: 'sp' });
   });
 
   it('retire "sp." même après une vraie espèce déjà donnée', () => {
-    expect(parseScientificName('Anopheles gambiae sp.')).toEqual({ genus: 'Anopheles', species: 'gambiae' });
+    expect(parseScientificName('Anopheles gambiae sp.')).toMatchObject({ genus: 'Anopheles', species: 'gambiae' });
   });
 
   it('ne retire PAS un morphotype numéroté/lettré ("sp1", "spA") — ce n\'est pas une espèce non déterminée', () => {
-    expect(parseScientificName('Anopheles sp1')).toEqual({ genus: 'Anopheles', species: 'sp1' });
-    expect(parseScientificName('Anopheles spA')).toEqual({ genus: 'Anopheles', species: 'spA' });
+    expect(parseScientificName('Anopheles sp1')).toEqual({ genus: 'Anopheles', species: 'sp1', qualificatif: null });
+    expect(parseScientificName('Anopheles spA')).toEqual({ genus: 'Anopheles', species: 'spA', qualificatif: null });
   });
 
   it('trim les espaces superflus', () => {
-    expect(parseScientificName('  Anopheles   gambiae  ')).toEqual({ genus: 'Anopheles', species: 'gambiae' });
+    expect(parseScientificName('  Anopheles   gambiae  ')).toEqual({ genus: 'Anopheles', species: 'gambiae', qualificatif: null });
   });
 });
 
