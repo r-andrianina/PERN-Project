@@ -21,7 +21,7 @@ const { getAccessibleProjetIds, projetScopeWhere } = require('../utils/access');
 // mais introuvables — ni la recherche ni l'export ne les connaissaient. Le
 // manque s'est vu le 2026-09-23, quand l'import du dictionnaire a enfin créé
 // les 5 799 espèces de ce type.
-const TYPES_VALIDES = ['moustique', 'tique', 'puce', 'autre'];
+const TYPES_VALIDES = ['moustique', 'tique', 'puce', 'phlebotome', 'culicoide', 'autre'];
 
 const parseTypes = (raw) => {
   if (!raw) return TYPES_VALIDES;
@@ -52,14 +52,16 @@ const parseTypes = (raw) => {
 //
 // L'EXPORT suit le même principe, en flux : cf. `fluxSpecimens` plus bas.
 
-const MODELES = { moustique: 'moustique', tique: 'tique', puce: 'puce', autre: 'autreSpecimen' };
+const MODELES = { moustique: 'moustique', tique: 'tique', puce: 'puce', phlebotome: 'phlebotome', culicoide: 'culicoide', autre: 'autreSpecimen' };
 
 // AutreSpecimen n'a pas d'hôte (pas de colonne `hoteId`) mais porte un
 // `typeSpecimen` — c'est lui qui dit s'il s'agit d'un phlébotome ou d'un
 // scorpion, information sans équivalent chez les trois autres types.
 const includeAutre = { ...includeBase, typeSpecimen: { select: { id: true, code: true, nom: true } } };
 const includePour = (type) => {
-  if (type === 'moustique') return includeBase;
+  // Ni moustique ni phlébotome n'ont d'hôte : includeWithHote ferait échouer
+  // la requête sur une relation inexistante.
+  if (type === 'moustique' || type === 'phlebotome' || type === 'culicoide') return includeBase;
   if (type === 'autre')     return includeAutre;
   return includeWithHote;
 };
@@ -265,7 +267,7 @@ async function calculerStats(params, types, projetIds) {
   const stats = {
     total:          0,
     totalIndividus: 0,
-    parType:        { moustique: 0, tique: 0, puce: 0, autre: 0 },
+    parType:        { moustique: 0, tique: 0, puce: 0, phlebotome: 0, culicoide: 0, autre: 0 },
     parSexe:        { M: 0, F: 0, inconnu: 0 },
     topEspeces:     [],
     topMissions:    [],
@@ -330,7 +332,7 @@ function computeStats(items) {
   const stats = {
     total:           items.length,
     totalIndividus:  items.reduce((s, x) => s + (x.nombre || 1), 0),
-    parType:         { moustique: 0, tique: 0, puce: 0, autre: 0 },
+    parType:         { moustique: 0, tique: 0, puce: 0, phlebotome: 0, culicoide: 0, autre: 0 },
     parSexe:         { M: 0, F: 0, inconnu: 0 },
     topEspeces:      [],
     topMissions:     [],
@@ -414,6 +416,11 @@ const search = async (req, res) => {
       gorge:        s.gorge,
       // Tiques : site de fixation sur l'hôte (tête, oreille…).
       partieCorpsHote: s.partieCorpsHote ?? null,
+      // Phlébotomes : état abdominal (femelles) et montage sur lame.
+      etatAbdominal: s.etatAbdominal ?? null,
+      montage:       s.montage ?? null,
+      // Culicoides : statut abdominal de Dyce (femelles).
+      statutAbdominal: s.statutAbdominal ?? null,
       dateCollecte: s.dateCollecte,
       notes:        s.notes,
       position:     s.position,
@@ -545,7 +552,7 @@ const exportExcel = async (req, res) => {
       parite:    s.parite ?? '',
       // Un spécimen ne porte que l'un des deux champs selon son type — ils ne
       // peuvent donc pas se contredire (cf. commentaire de la colonne).
-      statutSanguin: s.repasSang ?? s.gorge ?? '',
+      statutSanguin: s.repasSang ?? s.gorge ?? s.etatAbdominal ?? s.statutAbdominal ?? '',
       organePreleve: s.organePreleve ?? '',
       date:      s.dateCollecte ? new Date(s.dateCollecte).toISOString().split('T')[0] : '',
       trancheHoraire: formatTrancheHoraire(s.trancheHoraire),

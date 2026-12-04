@@ -56,6 +56,9 @@ enum TypeSpecimenTaxon {
   moustique
   tique
   puce
+  // Table et écran dédiés depuis le 2026-12-04 (avant : « autre spécimen »).
+  phlebotome
+  culicoide
   autre
 }
 
@@ -183,7 +186,7 @@ model User {
   // reset admin ou changement self-service coupent ainsi les sessions actives.
   passwordChangedAt  DateTime?           @map("password_changed_at")
   role               Role                @default(lecteur)
-  specimensAutorises TypeSpecimenTaxon[] @default(dbgenerated("ARRAY['moustique','tique','puce']::\"TypeSpecimenTaxon\"[]")) @map("specimens_autorises")
+  specimensAutorises TypeSpecimenTaxon[] @default(dbgenerated("ARRAY['moustique','tique','puce','phlebotome','culicoide']::\"TypeSpecimenTaxon\"[]")) @map("specimens_autorises")
   actif              Boolean             @default(false)
   // Demande « mot de passe oublié » faite depuis la page de connexion, en
   // attente d'un lien généré par un admin. Remise à null quand le lien est
@@ -385,6 +388,8 @@ model Localite {
   moustiques      Moustique[]
   tiques          Tique[]
   puces           Puce[]
+  phlebotomes     Phlebotome[]
+  culicoides      Culicoide[]
   autresSpecimens AutreSpecimen[]
 
   @@unique([missionId, code])
@@ -437,6 +442,8 @@ model MethodeCollecte {
   moustiques        Moustique[]
   tiques            Tique[]
   puces             Puce[]
+  phlebotomes       Phlebotome[]
+  culicoides        Culicoide[]
   autresSpecimens   AutreSpecimen[]
   hotes             Hote[]
 
@@ -481,6 +488,8 @@ model TaxonomieSpecimen {
   moustiques      Moustique[]
   tiques          Tique[]
   puces           Puce[]
+  phlebotomes     Phlebotome[]
+  culicoides      Culicoide[]
   autresSpecimens AutreSpecimen[]
   synonymes       TaxonomieSynonyme[]
 
@@ -577,6 +586,8 @@ model SolutionConservation {
   moustiques      Moustique[]
   tiques          Tique[]
   puces           Puce[]
+  phlebotomes     Phlebotome[]
+  culicoides      Culicoide[]
   autresSpecimens AutreSpecimen[]
 
   @@map("solutions_conservation")
@@ -775,6 +786,101 @@ model Puce {
   @@map("puces")
 }
 
+// Aspect de l'abdomen d'une femelle de phlébotome (repas de sang, œufs).
+enum EtatAbdominal {
+  a_jeun
+  gorge
+  semi_gravide
+  gravide
+}
+
+// Phlébotomes (Psychodidae, Phlebotominae) — table propre depuis le
+// 2026-12-04, sur le modèle de Puce, sans hôte. Taxonomie de type « phlebotome ».
+model Phlebotome {
+  id             Int            @id @default(autoincrement())
+  // Unique dans sa localité, pas globalement — cf. Moustique.
+  idTerrain      String?        @map("id_terrain") @db.VarChar(50)
+  methodeId      Int            @map("methode_id")
+  localiteId     Int            @map("localite_id")
+  taxonomieId    Int            @map("taxonomie_id")
+  nombre         Int            @default(1)
+  sexe           Sexe           @default(inconnu)
+  stade          String?        @db.VarChar(50)
+  // Femelles seulement (contrôlé par le schéma de validation).
+  etatAbdominal  EtatAbdominal? @map("etat_abdominal")
+  // Tête et génitalia montés entre lame et lamelle pour l'identification.
+  montage        Boolean?
+  solutionId     Int?           @map("solution_id")
+  containerId    Int?           @map("container_id")
+  position       String?        @db.VarChar(10)
+  dateCollecte   DateTime?      @map("date_collecte") @db.Date
+  notes          String?        @db.Text
+  createdAt      DateTime       @default(now()) @map("created_at")
+  updatedAt      DateTime       @updatedAt @map("updated_at")
+
+  methode   MethodeCollecte       @relation(fields: [methodeId], references: [id], onDelete: Cascade)
+  localite  Localite              @relation(fields: [localiteId], references: [id], onDelete: Cascade)
+  taxonomie TaxonomieSpecimen     @relation(fields: [taxonomieId], references: [id])
+  solution  SolutionConservation? @relation(fields: [solutionId], references: [id])
+  container Container?            @relation(fields: [containerId], references: [id])
+
+  @@unique([localiteId, idTerrain])
+  @@index([methodeId])
+  @@index([localiteId])
+  @@index([containerId])
+  @@index([taxonomieId])
+  @@index([dateCollecte])
+  @@map("phlebotomes")
+}
+
+// Statut abdominal d'une femelle de Culicoides, classification de Dyce (1969) :
+// nullipare, pare (pigment abdominal), gorgée (repas de sang), gravide.
+enum StatutAbdominalCulicoide {
+  nullipare
+  pare
+  gorgee
+  gravide
+}
+
+// Culicoides (Ceratopogonidae) — table propre depuis le 2026-12-04, sur le
+// modèle de Phlebotome. Taxonomie de type « culicoide ».
+model Culicoide {
+  id               Int                       @id @default(autoincrement())
+  // Unique dans sa localité, pas globalement — cf. Moustique.
+  idTerrain        String?                   @map("id_terrain") @db.VarChar(50)
+  methodeId        Int                       @map("methode_id")
+  localiteId       Int                       @map("localite_id")
+  taxonomieId      Int                       @map("taxonomie_id")
+  nombre           Int                       @default(1)
+  sexe             Sexe                      @default(inconnu)
+  stade            String?                   @db.VarChar(50)
+  // Femelles seulement (contrôlé par le schéma de validation).
+  statutAbdominal  StatutAbdominalCulicoide? @map("statut_abdominal")
+  // Spécimen monté entre lame et lamelle pour l'identification.
+  montage          Boolean?
+  solutionId       Int?                      @map("solution_id")
+  containerId      Int?                      @map("container_id")
+  position         String?                   @db.VarChar(10)
+  dateCollecte     DateTime?                 @map("date_collecte") @db.Date
+  notes            String?                   @db.Text
+  createdAt        DateTime                  @default(now()) @map("created_at")
+  updatedAt        DateTime                  @updatedAt @map("updated_at")
+
+  methode   MethodeCollecte       @relation(fields: [methodeId], references: [id], onDelete: Cascade)
+  localite  Localite              @relation(fields: [localiteId], references: [id], onDelete: Cascade)
+  taxonomie TaxonomieSpecimen     @relation(fields: [taxonomieId], references: [id])
+  solution  SolutionConservation? @relation(fields: [solutionId], references: [id])
+  container Container?            @relation(fields: [containerId], references: [id])
+
+  @@unique([localiteId, idTerrain])
+  @@index([methodeId])
+  @@index([localiteId])
+  @@index([containerId])
+  @@index([taxonomieId])
+  @@index([dateCollecte])
+  @@map("culicoides")
+}
+
 // =============================================================
 //  CONTAINERS — plaques 96 puits / boîtes 81 tubes
 // =============================================================
@@ -794,6 +900,8 @@ model Container {
   moustiques      Moustique[]
   tiques          Tique[]
   puces           Puce[]
+  phlebotomes     Phlebotome[]
+  culicoides      Culicoide[]
   autresSpecimens AutreSpecimen[]
 
   @@index([type])

@@ -28,6 +28,8 @@ const SPECIMEN_MODELS = {
   moustique: 'moustique',
   tique:     'tique',
   puce:      'puce',
+  phlebotome: 'phlebotome',
+  culicoide:  'culicoide',
   autre:     'autreSpecimen',
 };
 
