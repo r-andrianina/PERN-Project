@@ -11,7 +11,14 @@ const app = express();
 
 app.set('trust proxy', 1); // derrière nginx
 app.use(helmet());
-app.use(cors({ origin: process.env.CLIENT_URL || 'http://localhost:5173', credentials: true }));
+// Content-Disposition exposé : l'écran lit le nom du fichier choisi par le
+// serveur (formats d'export par projet, 2026-12-08). Sans lui, le navigateur
+// le masque en cross-origin (dev : 5173 → 3000).
+app.use(cors({
+  origin: process.env.CLIENT_URL || 'http://localhost:5173',
+  credentials: true,
+  exposedHeaders: ['Content-Disposition'],
+}));
 app.use(express.json({ limit: '2mb' }));
 app.use(express.urlencoded({ extended: true, limit: '2mb' }));
 app.use((req, res, next) => {
