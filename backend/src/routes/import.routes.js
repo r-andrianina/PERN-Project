@@ -6,6 +6,7 @@ const path         = require('path');
 const ctrl         = require('../controllers/import.controller');
 const historique   = require('../controllers/importHistorique.controller');
 const tiques       = require('../controllers/importTiques.controller');
+const puces        = require('../controllers/importPuces.controller');
 const { verifyToken, checkSpecimenAccess, requirePermission } = require('../middlewares/auth.middleware');
 const { importLimiter, analyseLimiter } = require('../middlewares/rateLimiter');
 const asyncHandler = require('../middlewares/asyncHandler');
@@ -59,6 +60,7 @@ router.use(verifyToken);
 // GET /api/v1/import/template/moustiques — accessible à tous les rôles
 router.get('/template/moustiques', asyncHandler(ctrl.getTemplateMoustiques));
 router.get('/template/tiques',     asyncHandler(tiques.getTemplateTiques));
+router.get('/template/puces',      asyncHandler(puces.getTemplatePuces));
 
 router.use(requirePermission('donnees.importer'));
 
@@ -94,5 +96,14 @@ router.post('/tiques/lignes-a-corriger',
   analyseLimiter, annonceLimite, upload.single('file'), asyncHandler(tiques.exporterLignesACorrigerTiques));
 router.post('/tiques',
   importLimiter, annonceLimite, upload.single('file'), asyncHandler(tiques.importTiques));
+
+// ── Rongeurs et puces (2026-12-09) : droit « puce » ──
+router.use('/puces', checkSpecimenAccess('puce'));
+router.post('/puces/validate',
+  analyseLimiter, annonceLimite, upload.single('file'), asyncHandler(puces.validatePuces));
+router.post('/puces/lignes-a-corriger',
+  analyseLimiter, annonceLimite, upload.single('file'), asyncHandler(puces.exporterLignesACorrigerPuces));
+router.post('/puces',
+  importLimiter, annonceLimite, upload.single('file'), asyncHandler(puces.importPuces));
 
 module.exports = router;

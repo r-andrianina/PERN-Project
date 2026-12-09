@@ -24,7 +24,7 @@ const ENTREES_PAR_IMPORT = 5;
 
 // Entités d'audit écrites par les imports, et le type de spécimen de chacune.
 // Les tiques (2026-12-02) ont la leur : leur garde anti-ré-import est distincte.
-const TYPE_PAR_ENTITE = { ImportMoustiques: 'moustique', ImportTiques: 'tique' };
+const TYPE_PAR_ENTITE = { ImportMoustiques: 'moustique', ImportTiques: 'tique', ImportPuces: 'puce' };
 
 /**
  * Regroupe des entrées d'audit (triées du plus récent au plus ancien) en
