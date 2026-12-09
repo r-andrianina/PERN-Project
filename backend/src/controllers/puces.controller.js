@@ -59,12 +59,15 @@ const service = createSpecimenService({
 
 const {
   list: listPuces, getOne: getPuce, create: createPuce,
-  update: updatePuce, remove: deletePuce,
+  update: updatePuce, remove: deletePuce, removeMany: bulkDeletePuces,
 } = createSpecimenController(service, {
   entityLabel: 'Puce',
   itemsKey: 'puces',
   itemKey: 'puce',
-  messages: { created: 'Puce enregistrée', updated: 'Puce mise à jour', deleted: 'Puce supprimée' },
+  messages: {
+    created: 'Puce enregistrée', updated: 'Puce mise à jour', deleted: 'Puce supprimée',
+    bulkDeleted: (n, skipped) => `${n} puce(s) supprimée(s)${skipped ? ` — ${skipped} conservée(s) car référencée(s) par le laboratoire` : ''}`,
+  },
 });
 
 // Excel : col1=Genre, col2=Espèce, col3=Nombre, col4=Sexe, col5=Stade,
@@ -232,4 +235,4 @@ const exportExcel = async (req, res) => {
   res.end();
 };
 
-module.exports = { listPuces, getPuce, createPuce, updatePuce, deletePuce, importExcel, exportExcel };
+module.exports = { listPuces, getPuce, createPuce, updatePuce, deletePuce, bulkDeletePuces, importExcel, exportExcel };

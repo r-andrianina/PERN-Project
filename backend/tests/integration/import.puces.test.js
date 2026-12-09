@@ -167,3 +167,15 @@ describe('Import', () => {
     expect(r.body.resume.DEJA_EN_BASE).toBe(1);
   });
 });
+
+describe('Suppression groupée des puces', () => {
+  it('supprime les lots choisis et garde les rongeurs', async () => {
+    expect((await poster('', await fichier(JEU))).status).toBe(201);
+    const ids = (await prisma.puce.findMany({ select: { id: true } })).map((p) => p.id);
+    const r = await request(app).delete('/api/v1/puces/bulk').set('Authorization', `Bearer ${jeton}`).send({ ids });
+    expect(r.status).toBe(200);
+    expect(r.body.deleted).toBe(2);
+    expect(await prisma.puce.count()).toBe(0);
+    expect(await prisma.hote.count()).toBe(4);
+  });
+});
