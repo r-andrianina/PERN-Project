@@ -12,6 +12,16 @@ const { getAccessibleProjetIds, projetScopeWhere } = require('../utils/access');
 // ("Stegomyia aegypti" au lieu de "Aedes aegypti").
 const taxoLabel = libelleTaxonomie;
 
+// Exemples renvoyés par point (la bulle en montre 2) et tables SQL par type.
+const EXEMPLES_PAR_POINT = 3;
+const TABLES = {
+  moustique:  { table: 'moustiques',  model: 'moustique' },
+  tique:      { table: 'tiques',      model: 'tique' },
+  puce:       { table: 'puces',       model: 'puce' },
+  phlebotome: { table: 'phlebotomes', model: 'phlebotome' },
+  culicoide:  { table: 'culicoides',  model: 'culicoide' },
+};
+
 // GET /api/v1/carte/specimens
 const getSpecimens = async (req, res) => {
   const autorises = BYPASS_ROLES.includes(req.user.role)
@@ -70,23 +80,33 @@ const getSpecimens = async (req, res) => {
     methodeId: x.methodeId,
   });
 
-  const [rawMoustiques, rawTiques, rawPuces, rawPhlebotomes, rawCulicoides] = await Promise.all([
-    autorises.includes('moustique')
-      ? prisma.moustique.findMany({ where: { methodeId: { in: methodeIds } }, include, orderBy: { createdAt: 'desc' } })
-      : [],
-    autorises.includes('tique')
-      ? prisma.tique.findMany({ where: { methodeId: { in: methodeIds } }, include, orderBy: { createdAt: 'desc' } })
-      : [],
-    autorises.includes('puce')
-      ? prisma.puce.findMany({ where: { methodeId: { in: methodeIds } }, include, orderBy: { createdAt: 'desc' } })
-      : [],
-    autorises.includes('phlebotome')
-      ? prisma.phlebotome.findMany({ where: { methodeId: { in: methodeIds } }, include, orderBy: { createdAt: 'desc' } })
-      : [],
-    autorises.includes('culicoide')
-      ? prisma.culicoide.findMany({ where: { methodeId: { in: methodeIds } }, include, orderBy: { createdAt: 'desc' } })
-      : [],
-  ]);
+  // Seuls les EXEMPLES_PAR_POINT derniers spécimens de chaque méthode
+  // s'affichent dans la bulle ; les totaux viennent de _count. Avant le
+  // 2026-12-09, TOUS les spécimens étaient lus avec leur taxonomie sur 4
+  // niveaux puis jetés après les 3 premiers — la requête grossissait avec la
+  // base entière. On choisit les ids en SQL (rang par méthode), puis on ne
+  // charge que ceux-là. À date de création égale (un import crée tout son
+  // fichier dans la même transaction), l'ordre d'insertion départage : avant,
+  // l'ordre de ces ex aequo était laissé au hasard de PostgreSQL.
+  const derniers = async (type) => {
+    if (!autorises.includes(type) || methodeIds.length === 0) return [];
+    const { table, model } = TABLES[type];
+    const rangs = await prisma.$queryRawUnsafe(
+      `SELECT id FROM (
+         SELECT id, ROW_NUMBER() OVER (PARTITION BY methode_id ORDER BY created_at DESC, id ASC) AS rang
+         FROM "${table}" WHERE methode_id = ANY($1::int[])
+       ) s WHERE rang <= $2`,
+      methodeIds, EXEMPLES_PAR_POINT,
+    );
+    if (rangs.length === 0) return [];
+    return prisma[model].findMany({
+      where: { id: { in: rangs.map((r) => r.id) } }, include, orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+    });
+  };
+
+  const [rawMoustiques, rawTiques, rawPuces, rawPhlebotomes, rawCulicoides] = await Promise.all(
+    ['moustique', 'tique', 'puce', 'phlebotome', 'culicoide'].map(derniers),
+  );
 
   // Grouper par methodeId (Map pour O(1))
   const byMethode = (rows) => rows.reduce((acc, x) => {
@@ -104,19 +124,19 @@ const getSpecimens = async (req, res) => {
     const specimens = {};
 
     if (autorises.includes('moustique') && m._count.moustiques > 0) {
-      specimens.moustique = { total: m._count.moustiques, items: (moustiquesMap[m.id] || []).slice(0, 3) };
+      specimens.moustique = { total: m._count.moustiques, items: (moustiquesMap[m.id] || []).slice(0, EXEMPLES_PAR_POINT) };
     }
     if (autorises.includes('tique') && m._count.tiques > 0) {
-      specimens.tique = { total: m._count.tiques, items: (tiquesMap[m.id] || []).slice(0, 3) };
+      specimens.tique = { total: m._count.tiques, items: (tiquesMap[m.id] || []).slice(0, EXEMPLES_PAR_POINT) };
     }
     if (autorises.includes('puce') && m._count.puces > 0) {
-      specimens.puce = { total: m._count.puces, items: (pucesMap[m.id] || []).slice(0, 3) };
+      specimens.puce = { total: m._count.puces, items: (pucesMap[m.id] || []).slice(0, EXEMPLES_PAR_POINT) };
     }
     if (autorises.includes('phlebotome') && m._count.phlebotomes > 0) {
-      specimens.phlebotome = { total: m._count.phlebotomes, items: (phlebotomesMap[m.id] || []).slice(0, 3) };
+      specimens.phlebotome = { total: m._count.phlebotomes, items: (phlebotomesMap[m.id] || []).slice(0, EXEMPLES_PAR_POINT) };
     }
     if (autorises.includes('culicoide') && m._count.culicoides > 0) {
-      specimens.culicoide = { total: m._count.culicoides, items: (culicoidesMap[m.id] || []).slice(0, 3) };
+      specimens.culicoide = { total: m._count.culicoides, items: (culicoidesMap[m.id] || []).slice(0, EXEMPLES_PAR_POINT) };
     }
 
     const totalVisible = Object.values(specimens).reduce((s, v) => s + (v?.total || 0), 0);
