@@ -47,6 +47,7 @@ export default function LocaliteFieldsForm({ value, onChange, errors = {}, exclu
     try {
       const r = await api.get('/localites/lookup-fokontany', { params: { lat, lng } });
       const d = r.data;
+      if (d.indisponible) { setAutoFill('indisponible'); return; }
       const filled = d.match ? d : d.nearest;
       if (filled) {
         const patch = {};
@@ -149,6 +150,11 @@ export default function LocaliteFieldsForm({ value, onChange, errors = {}, exclu
         {autoFill === 'nearest' && (
           <div className="p-2.5 bg-warning/10 border border-warning/20 rounded-xl flex items-center gap-2 text-xs text-warning">
             <Tag size={12} /> {t('localiteForm.lookupNearest')}
+          </div>
+        )}
+        {autoFill === 'indisponible' && (
+          <div className="p-2.5 bg-warning/10 border border-warning/20 rounded-xl flex items-center gap-2 text-xs text-warning">
+            <Tag size={12} /> {t('localiteForm.lookupIndisponible')}
           </div>
         )}
         {autoFill === 'existing' && (

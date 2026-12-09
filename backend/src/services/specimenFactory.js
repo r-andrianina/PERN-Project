@@ -105,7 +105,7 @@ function createSpecimenService(config) {
 
   // Champs communs à create/split, construits à partir de req.body.
   // Passthrough tel quel pour extraFields (pas de `?? null`) : certains champs
-  // (repasSang, gorge) ont un @default() Prisma ("N") qui doit s'appliquer si
+  // (repasSang, gorge) ont un @default() Prisma ("NC") qui doit s'appliquer si
   // le champ est absent — Prisma ignore les clés `undefined` d'un objet data,
   // donc laisser `body[key]` tel quel (même undefined) préserve ce défaut.
   // Pour les champs sans @default, undefined-omis et null-explicite donnent
