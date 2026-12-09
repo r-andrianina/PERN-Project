@@ -2,6 +2,12 @@ const { z } = require('zod');
 
 const intId = z.coerce.number().int().positive();
 
+// Mesure facultative : '' ou null → null (champ vidé), sinon nombre ≥ 0.
+const mesure = (max) => z.preprocess(
+  (v) => (v === '' || v === undefined ? (v === '' ? null : undefined) : v),
+  z.coerce.number().min(0).max(max).nullable().optional(),
+);
+
 const createHote = z.object({
   methodeId:       intId,
   taxonomieHoteId: intId,
@@ -11,6 +17,13 @@ const createHote = z.object({
   sexe:            z.enum(['M', 'F', 'inconnu']).default('inconnu'),
   etatSante:       z.string().max(200).optional().nullable(),
   vaccination:     z.string().max(200).optional().nullable(),
+  // Biométrie (g, mm) et dissection — micromammifères (2026-12-09).
+  poidsG:           mesure(5000),
+  teteCorpsMm:      mesure(1000),
+  queueMm:          mesure(1000),
+  oreilleMm:        mesure(200),
+  pattePosterieure: z.string().max(20).optional().nullable(),
+  dissection:       z.string().max(100).optional().nullable(),
   notes:           z.string().max(5000).optional().nullable(),
 });
 

@@ -2,7 +2,8 @@ const service = require('../services/hotes.service');
 const prisma  = require('../config/prisma');
 const { logAudit, ACTIONS } = require('../utils/audit');
 
-const AUDIT_FIELDS = { idTerrain: true, especeLocale: true, age: true, sexe: true, etatSante: true, notes: true };
+const AUDIT_FIELDS = { idTerrain: true, especeLocale: true, age: true, sexe: true, etatSante: true, notes: true,
+  poidsG: true, teteCorpsMm: true, queueMm: true, oreilleMm: true, pattePosterieure: true, dissection: true };
 
 const listHotes = async (req, res) => {
   const hotes = await service.list(req.query, req.user);
@@ -21,7 +22,7 @@ const update = async (req, res) => {
   const id     = parseInt(req.params.id);
   const before = await prisma.hote.findUnique({ where: { id }, select: AUDIT_FIELDS });
   const hote   = await service.update(id, req.body, req.user);
-  await logAudit({ req, action: ACTIONS.UPDATE, entity: 'Hote', entityId: id, oldValues: before, newValues: { especeLocale: hote.especeLocale, sexe: hote.sexe, etatSante: hote.etatSante } });
+  await logAudit({ req, action: ACTIONS.UPDATE, entity: 'Hote', entityId: id, oldValues: before, newValues: Object.fromEntries(Object.keys(AUDIT_FIELDS).map((k) => [k, hote[k]])) });
   res.json({ message: 'Hôte mis à jour', hote });
 };
 
