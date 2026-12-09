@@ -102,6 +102,8 @@ export function resolveEntityUrl(entity, entityId, action) {
     Moustique:            isDelete ? '/specimens/moustiques'  : `/specimens/moustiques/${entityId}`,
     Tique:                isDelete ? '/specimens/tiques'      : `/specimens/tiques/${entityId}`,
     Puce:                 isDelete ? '/specimens/puces'       : `/specimens/puces/${entityId}`,
+    Phlebotome:           isDelete ? '/specimens/phlebotomes' : `/specimens/phlebotomes/${entityId}`,
+    Culicoide:            isDelete ? '/specimens/culicoides'  : `/specimens/culicoides/${entityId}`,
     Mission:              isDelete ? '/missions'              : `/missions/${entityId}`,
     Projet:               isDelete ? '/projets'               : `/projets/${entityId}`,
     Hote:                 isDelete ? '/hotes'                   : `/hotes/${entityId}`,

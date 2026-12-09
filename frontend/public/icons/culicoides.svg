@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none" stroke="#000" stroke-width="22" stroke-linecap="round" stroke-linejoin="round">
+  <g transform="translate(256 262) scale(1.14) translate(-256 -262)">
+  <!-- Culicoides, vu de dessus : moucheron trapu, ailes repliées en ciseaux sur l'abdomen, tachetées (critère d'identification). Style trait noir des autres icônes. -->
+  <path d="M244 112 C232 86 214 66 190 52"/>
+  <path d="M268 112 C280 86 298 66 322 52"/>
+  <path d="M214 196 L150 166 L104 104"/>
+  <path d="M298 196 L362 166 L408 104"/>
+  <path d="M210 222 L136 240 L76 226"/>
+  <path d="M302 222 L376 240 L436 226"/>
+  <path d="M218 244 L160 306 L132 372"/>
+  <path d="M294 244 L352 306 L380 372"/>
+  <path d="M262 236 C214 268 176 352 194 448 C228 462 268 400 284 316 Z" fill="#fff"/>
+  <path d="M250 236 C298 268 336 352 318 448 C284 462 244 400 228 316 Z" fill="#fff"/>
+  <g fill="#000" stroke="none">
+    <circle cx="214" cy="356" r="17"/><circle cx="226" cy="414" r="13"/><circle cx="240" cy="300" r="12"/>
+    <circle cx="298" cy="356" r="17"/><circle cx="286" cy="414" r="13"/><circle cx="272" cy="300" r="12"/>
+  </g>
+  <circle cx="256" cy="134" r="26" fill="#fff"/>
+  <ellipse cx="256" cy="202" rx="50" ry="46" fill="#fff"/>
+  </g>
+</svg>

@@ -10,6 +10,8 @@
 //   importées comme synonymes de recherche (TaxonomieSynonyme) — pas comme
 //   nœuds de l'arbre, un synonyme n'a pas de place propre dans la hiérarchie.
 // Mapping : Diptera/Culicidae → moustique | Ixodida → tique | Siphonaptera → puce
+//           Diptera/Psychodidae (hors Psychodinae) → phlebotome
+//           Diptera/Ceratopogonidae, genre Culicoides → culicoide
 //           tout le reste → autre (cf. detectType)
 
 const path    = require('path');
@@ -172,7 +174,7 @@ async function main() {
     const famille = clean(v[2]);
     if (!ordre) { ecartees.ordreManquant.push(n); return; }
 
-    const type = detectType(ordre, famille);
+    const type = detectType(ordre, famille, clean(v[4]));
 
     const chain = [
       { niveau: 'ordre',        nom: ordre },

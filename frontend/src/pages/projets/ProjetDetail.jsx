@@ -21,11 +21,15 @@ const TYPE_COLOR = {
   moustique: 'bg-specimen-moustique',
   tique:     'bg-specimen-tique',
   puce:      'bg-specimen-puce',
+  phlebotome: 'bg-specimen-phlebotome',
+  culicoide:  'bg-specimen-culicoide',
 };
 const TYPE_PLURAL = {
   moustique: 'dashboard.moustiques',
   tique:     'dashboard.tiques',
   puce:      'dashboard.puces',
+  phlebotome: 'dashboard.phlebotomes',
+  culicoide:  'dashboard.culicoides',
 };
 
 function MiniBar({ value, max, colorClass = 'bg-primary' }) {

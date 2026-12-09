@@ -23,7 +23,7 @@ const list = async ({ type, missionId, search } = {}, user) => {
     where,
     include: {
       mission: { select: { id: true, ordreMission: true, projet: { select: { code: true } } } },
-      _count:  { select: { moustiques: true, tiques: true, puces: true } },
+      _count:  { select: { moustiques: true, tiques: true, puces: true, phlebotomes: true, culicoides: true } },
     },
     orderBy: { createdAt: 'desc' },
   });
@@ -93,7 +93,7 @@ const remove = async (id, user) => {
   const c = await prisma.container.findUnique({
     where: { id },
     include: {
-      _count: { select: { moustiques: true, tiques: true, puces: true } },
+      _count: { select: { moustiques: true, tiques: true, puces: true, phlebotomes: true, culicoides: true } },
       mission: { select: { projetId: true } },
     },
   });
@@ -102,7 +102,7 @@ const remove = async (id, user) => {
     const ids = await getAccessibleProjetIds(user.id, user.role);
     assertProjetAccessible(c.mission.projetId, ids);
   }
-  const total = c._count.moustiques + c._count.tiques + c._count.puces;
+  const total = c._count.moustiques + c._count.tiques + c._count.puces + c._count.phlebotomes + c._count.culicoides;
   if (total > 0) throw AppError.conflict(`Impossible — ${total} spécimen(s) dans ce container.`);
   await prisma.container.delete({ where: { id } });
 };

@@ -207,6 +207,8 @@ const getColumns = (t) => {
     moustique: t('specimenTypes.moustique'),
     tique:     t('specimenTypes.tique'),
     puce:      t('specimenTypes.puce'),
+    phlebotome: t('specimenTypes.phlebotome'),
+    culicoide:  t('specimenTypes.culicoide'),
     autre:     t('specimenTypes.autre'),
   };
   return [
@@ -350,6 +352,8 @@ export default function LaboPage() {
             { value: 'moustique', label: t('specimenTypes.moustique') },
             { value: 'tique',     label: t('specimenTypes.tique') },
             { value: 'puce',      label: t('specimenTypes.puce') },
+            { value: 'phlebotome', label: t('specimenTypes.phlebotome') },
+            { value: 'culicoide',  label: t('specimenTypes.culicoide') },
             { value: 'autre',     label: t('specimenTypes.autre') },
           ]}
         />

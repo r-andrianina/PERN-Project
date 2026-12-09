@@ -104,7 +104,10 @@ export default function MainLayout() {
     { path: '/specimens/moustiques', label: t('nav.moustiques'), type: 'moustique' },
     { path: '/specimens/tiques',     label: t('nav.tiques'),     type: 'tique'     },
     { path: '/specimens/puces',      label: t('nav.puces'),      type: 'puce'      },
-    { path: '/specimens/autres',     label: t('nav.autres'),     type: 'autre'     },
+    { path: '/specimens/phlebotomes', label: t('nav.phlebotomes'), type: 'phlebotome' },
+    { path: '/specimens/culicoides',  label: t('nav.culicoides'),  type: 'culicoide'  },
+    // « Autres spécimens » générique : désactivé le 2026-12-04, chaque groupe
+    // aura son écran (phlébotomes, puis Culicoides). Route redirigée.
   ];
   // Une entrée sans permission est visible de tous ; sinon, seulement des
   // rôles qui la détiennent (même table que le serveur).

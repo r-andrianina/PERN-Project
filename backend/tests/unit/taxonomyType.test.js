@@ -30,10 +30,24 @@ describe('detectType — classement des lignes du dictionnaire', () => {
   });
 
   it('les autres vecteurs diptères tombent aussi en "autre"', () => {
-    expect(detectType('Diptera', 'Psychodidae')).toBe('autre'); // phlébotomes
     expect(detectType('Diptera', 'Simuliidae')).toBe('autre');
     expect(detectType('Diptera', 'Tabanidae')).toBe('autre');
     expect(detectType('Diptera', 'Glossinidae')).toBe('autre'); // glossines
+  });
+
+  // Table propre depuis le 2026-12-04 : seules les mouches papillons
+  // (Psychodinae) restent en « autre ».
+  it('Psychodidae : phlébotome, sauf les genres de mouches papillons', () => {
+    expect(detectType('Diptera', 'Psychodidae', 'Phlebotomus')).toBe('phlebotome');
+    expect(detectType('Diptera', 'Psychodidae', 'Sergentomyia')).toBe('phlebotome');
+    expect(detectType('Diptera', 'Psychodidae', 'Psychoda')).toBe('autre');
+    expect(detectType('Diptera', 'Psychodidae', 'Telmatoscopus')).toBe('autre');
+  });
+
+  it('Ceratopogonidae : seul le genre Culicoides est « culicoide » (2026-12-04)', () => {
+    expect(detectType('Diptera', 'Ceratopogonidae', 'Culicoides')).toBe('culicoide');
+    expect(detectType('Diptera', 'Ceratopogonidae', 'Forcipomyia')).toBe('autre');
+    expect(detectType('Diptera', 'Ceratopogonidae', 'Dasyhelea')).toBe('autre');
   });
 
   it('une famille inconnue n\'est JAMAIS rejetée — plus aucun null', () => {

@@ -74,10 +74,12 @@ async function getOccupiedPositions(containerId) {
     id: true, idTerrain: true, position: true, nombre: true, sexe: true, stade: true,
     taxonomie: { include: { parent: true } },
   };
-  const [m, t, p] = await Promise.all([
+  const [m, t, p, ph, cu] = await Promise.all([
     prisma.moustique.findMany({ where: { containerId: id, position: { not: null } }, select }),
     prisma.tique.findMany    ({ where: { containerId: id, position: { not: null } }, select }),
     prisma.puce.findMany     ({ where: { containerId: id, position: { not: null } }, select }),
+    prisma.phlebotome.findMany({ where: { containerId: id, position: { not: null } }, select }),
+    prisma.culicoide.findMany ({ where: { containerId: id, position: { not: null } }, select }),
   ]);
 
   // Indexer par position (peut contenir plusieurs spécimens si BOITE)
@@ -89,6 +91,8 @@ async function getOccupiedPositions(containerId) {
   push('moustique', m);
   push('tique', t);
   push('puce', p);
+  push('phlebotome', ph);
+  push('culicoide', cu);
 
   return map;
 }

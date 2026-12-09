@@ -51,6 +51,7 @@ const service = createSpecimenService({
   hasHoteId: true,
   hasTypeSpecimen: false,
   splitContainerTypes: ['BOITE'],
+  containerTypes: ['BOITE'],
   extraFields: [],
   deleteBlockedMessage: (refs) =>
     `Suppression impossible : cette puce est référencée par ${refsReason(refs)}. Détachez-la du laboratoire / du pool avant de la supprimer.`,
