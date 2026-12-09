@@ -66,7 +66,7 @@ const service = createSpecimenService({
 });
 
 const {
-  list: listMoustiques, getOne: getMoustique, create: createMoustique,
+  list: listMoustiques, getOne: getMoustique, mouvements: mouvementsMoustique, create: createMoustique,
   update: updateMoustique, remove: deleteMoustique,
 } = createSpecimenController(service, {
   entityLabel: 'Moustique',
@@ -365,7 +365,7 @@ const bulkDeleteMoustiques = async (req, res) => {
 };
 
 module.exports = {
-  listMoustiques, getMoustique, createMoustique,
+  listMoustiques, getMoustique, mouvementsMoustique, createMoustique,
   updateMoustique, deleteMoustique, importExcel, exportExcel,
   bulkDeleteMoustiques,
 };

@@ -38,6 +38,7 @@ router.use(checkSpecimenAccess('tique'));
 router.get('/export', requirePermission('donnees.exporter'), asyncHandler(ctrl.exportExcel));
 router.get('/',       asyncHandler(ctrl.listTiques));
 router.get('/:id',    asyncHandler(ctrl.getTique));
+router.get('/:id/mouvements', asyncHandler(ctrl.mouvementsTique));
 
 router.post('/',   requirePermission('specimens.saisir'), validate(schema.createTique), asyncHandler(ctrl.createTique));
 router.put('/:id', requirePermission('specimens.saisir'), validate(schema.updateTique), asyncHandler(ctrl.updateTique));

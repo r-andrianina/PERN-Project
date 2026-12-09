@@ -30,7 +30,7 @@ async function resetBase() {
       moustiques, tiques, puces, autres_specimens,
       hotes, methodes_collecte, localites, localite_contacts,
       containers, missions, mission_agents, personnel, projets, membres_projet,
-      audit_logs, notification_reads,
+      audit_logs, notification_reads, mouvements_specimens,
       manipulations_labo, pools, pathogenes_cibles,
       taxonomie_specimens, types_methode_collecte, solutions_conservation,
       users
