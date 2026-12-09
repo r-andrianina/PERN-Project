@@ -1,22 +1,21 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
-  <!-- Culicoides stylisé : petit moucheron trapu, ailes repliées tachetées (caractère d'identification). -->
-  <g stroke="#4a3b2a" stroke-width="10" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M236 270 C210 320 190 360 150 410" />
-    <path d="M230 250 C190 270 150 280 105 280" />
-    <path d="M236 232 C200 215 170 190 140 160" />
-    <path d="M276 270 C302 320 322 360 362 410" />
-    <path d="M282 250 C322 270 362 280 407 280" />
-    <path d="M276 232 C312 215 342 190 372 160" />
-    <path d="M246 160 C230 130 215 110 196 96" />
-    <path d="M266 160 C282 130 297 110 316 96" />
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none" stroke="#000" stroke-width="22" stroke-linecap="round" stroke-linejoin="round">
+  <g transform="translate(256 262) scale(1.14) translate(-256 -262)">
+  <!-- Culicoides, vu de dessus : moucheron trapu, ailes repliées en ciseaux sur l'abdomen, tachetées (critère d'identification). Style trait noir des autres icônes. -->
+  <path d="M244 112 C232 86 214 66 190 52"/>
+  <path d="M268 112 C280 86 298 66 322 52"/>
+  <path d="M214 196 L150 166 L104 104"/>
+  <path d="M298 196 L362 166 L408 104"/>
+  <path d="M210 222 L136 240 L76 226"/>
+  <path d="M302 222 L376 240 L436 226"/>
+  <path d="M218 244 L160 306 L132 372"/>
+  <path d="M294 244 L352 306 L380 372"/>
+  <path d="M262 236 C214 268 176 352 194 448 C228 462 268 400 284 316 Z" fill="#fff"/>
+  <path d="M250 236 C298 268 336 352 318 448 C284 462 244 400 228 316 Z" fill="#fff"/>
+  <g fill="#000" stroke="none">
+    <circle cx="214" cy="356" r="17"/><circle cx="226" cy="414" r="13"/><circle cx="240" cy="300" r="12"/>
+    <circle cx="298" cy="356" r="17"/><circle cx="286" cy="414" r="13"/><circle cx="272" cy="300" r="12"/>
   </g>
-  <path d="M248 230 C190 250 150 320 160 380 C200 360 240 300 252 240 Z" fill="#e5e7eb" fill-opacity="0.85" stroke="#6b7280" stroke-width="6"/>
-  <path d="M264 230 C322 250 362 320 352 380 C312 360 272 300 260 240 Z" fill="#e5e7eb" fill-opacity="0.85" stroke="#6b7280" stroke-width="6"/>
-  <g fill="#4b5563">
-    <circle cx="200" cy="290" r="11"/><circle cx="182" cy="335" r="9"/><circle cx="225" cy="320" r="8"/>
-    <circle cx="312" cy="290" r="11"/><circle cx="330" cy="335" r="9"/><circle cx="287" cy="320" r="8"/>
+  <circle cx="256" cy="134" r="26" fill="#fff"/>
+  <ellipse cx="256" cy="202" rx="50" ry="46" fill="#fff"/>
   </g>
-  <ellipse cx="256" cy="300" rx="34" ry="80" fill="#7c5c3b" stroke="#4a3b2a" stroke-width="8"/>
-  <ellipse cx="256" cy="210" rx="38" ry="32" fill="#6b4f33" stroke="#4a3b2a" stroke-width="8"/>
-  <circle cx="256" cy="168" r="24" fill="#4a3b2a"/>
 </svg>
