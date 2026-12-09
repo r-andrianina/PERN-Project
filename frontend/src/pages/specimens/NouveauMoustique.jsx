@@ -16,12 +16,15 @@ import { STADE_OPTIONS_MOUSTIQUE, formatStade } from '../../utils/stade';
 import { GORGEMENT_OPTIONS, formatGorgement } from '../../utils/gorgement';
 import { TRANCHE_HORAIRE_OPTIONS, formatTrancheHoraire } from '../../utils/trancheHoraire';
 import { useT, interpolate } from '../../lib/i18n';
+import ChampsProvenance from '../../components/identification/ChampsProvenance';
+import { PROVENANCE_VIDE } from '../../components/identification/methodesIdentification';
 
 export default function NouveauMoustique() {
   const t = useT();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
 
+  const [provenance, setProvenance] = useState(PROVENANCE_VIDE);
   const [form, setForm] = useState({
     methodeId:      searchParams.get('methodeId') || '',
     taxonomieId:    '',
@@ -120,6 +123,7 @@ export default function NouveauMoustique() {
         ...form,
         methodeId:    parseInt(form.methodeId),
         taxonomieId:  parseInt(form.taxonomieId),
+        ...provenance,
         solutionId:   form.solutionId  ? parseInt(form.solutionId)  : null,
         containerId:  form.containerId ? parseInt(form.containerId) : null,
         position:     form.position    || null,
@@ -210,6 +214,9 @@ export default function NouveauMoustique() {
               required error={errors.taxonomieId}
               hint={t('nouveauSpecimen.genreEspeceHint')}
             />
+          </div>
+          <div className="mt-4">
+            <ChampsProvenance valeurs={provenance} onChange={(v) => { setProvenance(v); setIsDirty(true); }} />
           </div>
         </div>
 

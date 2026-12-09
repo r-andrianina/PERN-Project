@@ -18,11 +18,14 @@ import SpecimenIcon from '../../components/SpecimenIcon';
 import { STADE_OPTIONS_PHLEBOTOME, formatStade } from '../../utils/stade';
 import { optionsEtatAbdominal, optionsMontage, libelleEtatAbdominal } from '../../utils/phlebotome';
 import { useT } from '../../lib/i18n';
+import ChampsProvenance from '../../components/identification/ChampsProvenance';
+import { PROVENANCE_VIDE } from '../../components/identification/methodesIdentification';
 
 export default function NouveauPhlebotome() {
   const t = useT();
   const navigate = useNavigate();
 
+  const [provenance, setProvenance] = useState(PROVENANCE_VIDE);
   const [form, setForm] = useState({
     methodeId: '', taxonomieId: '', idTerrain: '',
     // Les phlébotomes se capturent adultes (pièges lumineux, adhésifs).
@@ -91,7 +94,8 @@ export default function NouveauPhlebotome() {
         ...form,
         sexe:          sexeForce,
         methodeId:     parseInt(form.methodeId),
-        taxonomieId:   parseInt(form.taxonomieId),
+        taxonomieId:  parseInt(form.taxonomieId),
+        ...provenance,
         etatAbdominal: etatVisible && form.etatAbdominal ? form.etatAbdominal : null,
         montage:       form.montage === '' ? null : form.montage === 'oui',
         solutionId:    form.solutionId  ? parseInt(form.solutionId)  : null,
@@ -149,6 +153,9 @@ export default function NouveauPhlebotome() {
               loadOptions={chercherEspeces} selectedOption={optionTaxonomie}
               required error={errors.taxonomieId}
               hint={t('nouveauPhlebotome.taxonomieHint')} />
+          </div>
+          <div className="mt-4">
+            <ChampsProvenance valeurs={provenance} onChange={(v) => { setProvenance(v); setIsDirty(true); }} />
           </div>
         </div>
 
