@@ -153,12 +153,16 @@ const includeBase = {
       // de source primaire aux exports, la localité n'étant que le repli.
       latitude: true,
       longitude: true,
+      // Altitude et position du piège : lues par les formats d'export par
+      // projet (exports/formats/), absentes de l'export standard.
+      altitudeM: true,
+      interieurExterieur: true,
       typeMethode: { select: { code: true, nom: true } },
       localite: {
         select: {
-          id: true, nom: true, region: true, district: true,
+          id: true, nom: true, code: true, region: true, district: true,
           commune: true, fokontany: true,
-          latitude: true, longitude: true,
+          latitude: true, longitude: true, altitudeM: true,
           mission: {
             select: {
               id: true, ordreMission: true,
