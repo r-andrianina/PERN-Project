@@ -104,7 +104,8 @@ export default function AuditLogsPage() {
       skeletonWidth: '35%',
       width: '64px',
       className: 'font-mono text-xs text-fg-subtle',
-      render: (it) => `#${it.entityId}`,
+      // Null : opération sur plusieurs lignes (suppression groupée).
+      render: (it) => (it.entityId == null ? '—' : `#${it.entityId}`),
     },
     {
       key: 'user',

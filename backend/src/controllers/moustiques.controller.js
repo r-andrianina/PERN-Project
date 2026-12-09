@@ -12,7 +12,7 @@ const { chargerEquipes } = require('../utils/missionEquipe');
 const { formatTrancheHoraire } = require('../utils/trancheHoraire');
 const { generateMany } = require('../utils/idTerrain');
 const { countSpecimenRefs, refsReason, findReferencedSpecimenIds } = require('../utils/specimenRefs');
-const { logAudit, ACTIONS } = require('../utils/audit');
+const { logAudit, ACTIONS, detailSuppressionGroupee } = require('../utils/audit');
 const { chargerClasseurUtilisateur, premiereFeuille, assertVolumeTraitable } = require('../utils/excelGuards');
 const { BLOOD_MEAL, normalizeKey } = require('../utils/importMappings');
 const { getAccessibleProjetIds, canBypass, projetScopeWhere, assertProjetAccessible } = require('../utils/access');
@@ -344,7 +344,7 @@ const bulkDeleteMoustiques = async (req, res) => {
 
   // B6 — n'inclure que les spécimens non référencés en labo/pool ; les autres
   // sont épargnés (résultats scientifiques préservés) plutôt que de bloquer le lot.
-  const matching   = await prisma.moustique.findMany({ where, select: { id: true } });
+  const matching   = await prisma.moustique.findMany({ where, select: { id: true, idTerrain: true } });
   const referenced = await findReferencedSpecimenIds('moustique', matching.map((r) => r.id));
   const deletable  = matching.map((r) => r.id).filter((i) => !referenced.has(i));
 
@@ -352,7 +352,10 @@ const bulkDeleteMoustiques = async (req, res) => {
   const skipped = referenced.size;
   await logAudit({
     req, action: ACTIONS.DELETE, entity: 'Moustique', entityId: null,
-    oldValues: { bulkDelete: true, deleted: count, skipped, criteria: JSON.stringify(where) },
+    oldValues: detailSuppressionGroupee({
+      deleted: count, skipped, criteria: where,
+      supprimes: matching.filter((r) => !referenced.has(r.id)),
+    }),
   });
   return res.json({
     deleted: count,

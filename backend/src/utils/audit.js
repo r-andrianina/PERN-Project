@@ -89,7 +89,27 @@ async function logAudit(params) {
     // L'audit ne doit jamais bloquer la requête utilisateur ;
     // on log côté serveur sans relancer.
     console.error('Erreur audit :', err.message);
+    // … sauf en test : c'est ce silence qui a caché, de bout en bout, la perte
+    // de toutes les suppressions groupées (entity_id NULL refusé, 2026-12-09).
+    if (process.env.NODE_ENV === 'test') throw err;
   }
 }
 
-module.exports = { logAudit, buildAuditData, notifierActivite, ACTIONS };
+/** Au-delà, la liste des lignes supprimées est tronquée (le compte reste exact). */
+const MAX_LIGNES_AUDITEES = 5000;
+
+/**
+ * Contenu d'audit d'une suppression groupée : combien, selon quels critères,
+ * et QUELLES lignes (id + identifiant terrain) — sans quoi l'entrée dit qu'on a
+ * supprimé, mais pas quoi.
+ */
+function detailSuppressionGroupee({ deleted, skipped, criteria, supprimes = [] }) {
+  return {
+    bulkDelete: true, deleted, skipped,
+    criteria: JSON.stringify(criteria),
+    supprimes: supprimes.slice(0, MAX_LIGNES_AUDITEES).map((r) => ({ id: r.id, idTerrain: r.idTerrain ?? null })),
+    ...(supprimes.length > MAX_LIGNES_AUDITEES ? { supprimesTronques: supprimes.length - MAX_LIGNES_AUDITEES } : {}),
+  };
+}
+
+module.exports = { logAudit, buildAuditData, notifierActivite, detailSuppressionGroupee, ACTIONS };
