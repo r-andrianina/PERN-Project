@@ -33,6 +33,7 @@ router.get('/export', requirePermission('donnees.exporter'), asyncHandler(ctrl.e
 router.get('/',       asyncHandler(ctrl.listCulicoides));
 router.get('/:id',    asyncHandler(ctrl.getCulicoide));
 router.get('/:id/mouvements', asyncHandler(ctrl.mouvementsCulicoide));
+router.get('/:id/determinations', asyncHandler(ctrl.determinationsCulicoide));
 
 router.post('/',   requirePermission('specimens.saisir'), validate(schema.createCulicoide), asyncHandler(ctrl.createCulicoide));
 router.put('/:id', requirePermission('specimens.saisir'), validate(schema.updateCulicoide), statutAbdominalFemelle, asyncHandler(ctrl.updateCulicoide));

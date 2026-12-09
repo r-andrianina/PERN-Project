@@ -19,11 +19,14 @@ import { STADE_OPTIONS_CULICOIDE, formatStade } from '../../utils/stade';
 import { optionsMontage } from '../../utils/phlebotome';
 import { optionsStatutAbdominal, libelleStatutAbdominal } from '../../utils/culicoide';
 import { useT } from '../../lib/i18n';
+import ChampsProvenance from '../../components/identification/ChampsProvenance';
+import { PROVENANCE_VIDE } from '../../components/identification/methodesIdentification';
 
 export default function NouveauCulicoide() {
   const t = useT();
   const navigate = useNavigate();
 
+  const [provenance, setProvenance] = useState(PROVENANCE_VIDE);
   const [form, setForm] = useState({
     methodeId: '', taxonomieId: '', idTerrain: '',
     // Les Culicoides se capturent adultes (pièges lumineux).
@@ -92,7 +95,8 @@ export default function NouveauCulicoide() {
         ...form,
         sexe:          sexeForce,
         methodeId:     parseInt(form.methodeId),
-        taxonomieId:   parseInt(form.taxonomieId),
+        taxonomieId:  parseInt(form.taxonomieId),
+        ...provenance,
         statutAbdominal: etatVisible && form.statutAbdominal ? form.statutAbdominal : null,
         montage:       form.montage === '' ? null : form.montage === 'oui',
         solutionId:    form.solutionId  ? parseInt(form.solutionId)  : null,
@@ -150,6 +154,9 @@ export default function NouveauCulicoide() {
               loadOptions={chercherEspeces} selectedOption={optionTaxonomie}
               required error={errors.taxonomieId}
               hint={t('nouveauCulicoide.taxonomieHint')} />
+          </div>
+          <div className="mt-4">
+            <ChampsProvenance valeurs={provenance} onChange={(v) => { setProvenance(v); setIsDirty(true); }} />
           </div>
         </div>
 

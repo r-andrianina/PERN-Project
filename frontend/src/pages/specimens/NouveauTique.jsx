@@ -17,6 +17,8 @@ import { STADE_OPTIONS_TIQUE, formatStade } from '../../utils/stade';
 import { GORGEMENT_OPTIONS_TIQUE, formatGorgementTique } from '../../utils/gorgement';
 import { reglesTique, optionsPartiesCorps, modeHote, libelleHote } from '../../utils/tique';
 import { useT, interpolate } from '../../lib/i18n';
+import ChampsProvenance from '../../components/identification/ChampsProvenance';
+import { PROVENANCE_VIDE } from '../../components/identification/methodesIdentification';
 
 // Champs propres à UN tube : vidés après « Enregistrer et saisir le suivant ».
 // Le reste (méthode, hôte, boîte, solution, date) est commun à la série.
@@ -30,6 +32,7 @@ export default function NouveauTique() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
 
+  const [provenance, setProvenance] = useState(PROVENANCE_VIDE);
   const [form, setForm] = useState(() => ({
     ...CHAMPS_DU_TUBE,
     // ?methodeId=…&hoteId=… : arrivée depuis la fiche d'un hôte.
@@ -122,6 +125,7 @@ export default function NouveauTique() {
         methodeId:    parseInt(form.methodeId),
         hoteId:       form.hoteId ? parseInt(form.hoteId) : null,
         taxonomieId:  parseInt(form.taxonomieId),
+        ...provenance,
         solutionId:   form.solutionId  ? parseInt(form.solutionId)  : null,
         containerId:  form.containerId ? parseInt(form.containerId) : null,
         position:     form.position    || null,
@@ -209,6 +213,9 @@ export default function NouveauTique() {
               value={form.taxonomieId} onChange={handleChange}
               loadOptions={chercherEspeces} selectedOption={optionTaxonomie}
               required error={errors.taxonomieId} />
+          </div>
+          <div className="mt-4">
+            <ChampsProvenance valeurs={provenance} onChange={(v) => { setProvenance(v); setIsDirty(true); }} />
           </div>
         </div>
 
