@@ -2121,6 +2121,12 @@ export const translations = {
       existingTraps:    'Pièges existants :',
       inheritsPosition: 'Hérite de la position de la localité.',
     },
+    historiqueDeplacements: {
+      titre:          'Historique des déplacements',
+      aucun:          'Aucun déplacement enregistré depuis le 9 décembre 2026.',
+      horsContainer:  'hors container',
+      erreur:         'Historique indisponible.',
+    },
     localiteForm: {
       nameLabel:       'Nom de la localité',
       namePlaceholder: 'ex: Grotte Ambodiriana / Ankazobe',
@@ -4447,6 +4453,12 @@ export const translations = {
       longitudeInvalid: 'Number between -180 and 180 expected (e.g. 47.5361)',
       existingTraps:    'Existing traps:',
       inheritsPosition: "Inherits the locality's position.",
+    },
+    historiqueDeplacements: {
+      titre:          'Movement history',
+      aucun:          'No movement recorded since 9 December 2026.',
+      horsContainer:  'no container',
+      erreur:         'History unavailable.',
     },
     localiteForm: {
       nameLabel:       'Locality name',

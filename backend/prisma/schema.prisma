@@ -200,6 +200,7 @@ model User {
   liensMotDePasseCrees LienMotDePasse[]    @relation("CreateurLienMotDePasse")
   projetsResponsable   Projet[]            @relation("ResponsableProjet")
   auditLogs            AuditLog[]
+  mouvementsSpecimens  MouvementSpecimen[]
   projetsMembre        MembreProjet[]
   manipulationsLabo    ManipulationLabo[]  @relation("OperateurManipulation")
   validationsLabo      ManipulationLabo[]  @relation("ValidateurManipulation")
@@ -1322,6 +1323,29 @@ model ManipulationMicroscopie {
 // =============================================================
 //  AUDIT — historisation générique
 // =============================================================
+
+// Journal des déplacements d'un spécimen entre boîtes / plaques / positions
+// (audit 2026-12-09). Polymorphe (specimenType + specimenId, sans clé
+// étrangère vers le spécimen) : l'historique survit à la suppression du
+// spécimen ou du container, d'où la copie des codes de container.
+model MouvementSpecimen {
+  id                   Int               @id @default(autoincrement())
+  specimenType         TypeSpecimenTaxon @map("specimen_type")
+  specimenId           Int               @map("specimen_id")
+  ancienContainerId    Int?              @map("ancien_container_id")
+  ancienContainerCode  String?           @map("ancien_container_code") @db.VarChar(50)
+  anciennePosition     String?           @map("ancienne_position") @db.VarChar(10)
+  nouveauContainerId   Int?              @map("nouveau_container_id")
+  nouveauContainerCode String?           @map("nouveau_container_code") @db.VarChar(50)
+  nouvellePosition     String?           @map("nouvelle_position") @db.VarChar(10)
+  userId               Int?              @map("user_id")
+  createdAt            DateTime          @default(now()) @map("created_at")
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([specimenType, specimenId, createdAt])
+  @@map("mouvements_specimens")
+}
 
 model AuditLog {
   id        Int         @id @default(autoincrement())
