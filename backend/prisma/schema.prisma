@@ -685,7 +685,8 @@ model Moustique {
   sexe           Sexe            @default(inconnu)
   stade          String?         @db.VarChar(50)
   parite         String?         @db.VarChar(50)
-  repasSang      String?         @default("N") @map("repas_sang") @db.VarChar(3)
+  // Défaut NC (2026-12-09) : « N » (à jeun) est une observation, pas une absence d'information.
+  repasSang      String?         @default("NC") @map("repas_sang") @db.VarChar(3)
   organePreleve  String?         @map("organe_preleve") @db.VarChar(100)
   trancheHoraire TrancheHoraire? @map("tranche_horaire")
   solutionId     Int?            @map("solution_id")
@@ -730,7 +731,7 @@ model Tique {
   nombre          Int       @default(1)
   sexe            Sexe      @default(inconnu)
   stade           String?   @db.VarChar(50)
-  gorge           String?   @default("N") @db.VarChar(3)
+  gorge           String?   @default("NC") @db.VarChar(3)
   partieCorpsHote String?   @map("partie_corps_hote") @db.VarChar(100)
   solutionId      Int?      @map("solution_id")
   containerId     Int?      @map("container_id")
