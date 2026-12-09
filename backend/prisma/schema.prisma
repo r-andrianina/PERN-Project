@@ -1327,7 +1327,9 @@ model AuditLog {
   userId    Int?        @map("user_id")
   action    AuditAction
   entity    String      @db.VarChar(80)
-  entityId  Int         @map("entity_id")
+  // Null pour une opération sur plusieurs lignes (suppression groupée) : le
+  // détail est alors dans oldValues.
+  entityId  Int?        @map("entity_id")
   oldValues Json?       @map("old_values")
   newValues Json?       @map("new_values")
   metadata  Json?

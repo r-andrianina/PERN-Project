@@ -166,3 +166,13 @@ describe('utils/notifications — anglais', () => {
     expect(formatRelativeDate(hier.toISOString())).toBe('Yesterday at 09:05');
   });
 });
+
+describe('utils/notifications — suppression groupée', () => {
+  it('décrit un lot, pas une ligne sans identifiant', () => {
+    const item = {
+      user: { prenom: 'Rindra', nom: 'R.' }, action: 'DELETE', entity: 'Moustique', entityId: null,
+      oldValues: { bulkDelete: true, deleted: 12, skipped: 0 }, newValues: null,
+    };
+    expect(formatNotificationText(item)).toBe('Rindra R. a supprimé 12 enregistrement(s) en une fois (Moustique)');
+  });
+});

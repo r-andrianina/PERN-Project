@@ -366,11 +366,12 @@ function createSpecimenService(config) {
     }
     where = await applyProjectScope(where, user);
 
-    const trouves   = (await db().findMany({ where, select: { id: true } })).map((r) => r.id);
-    const references = await findReferencedSpecimenIds(refsKey, trouves);
-    const supprimables = trouves.filter((id) => !references.has(id));
-    const { count } = await db().deleteMany({ where: { id: { in: supprimables } } });
-    return { deleted: count, skipped: references.size, criteria: where };
+    const trouves   = await db().findMany({ where, select: { id: true, idTerrain: true } });
+    const references = await findReferencedSpecimenIds(refsKey, trouves.map((r) => r.id));
+    const supprimables = trouves.filter((r) => !references.has(r.id));
+    const { count } = await db().deleteMany({ where: { id: { in: supprimables.map((r) => r.id) } } });
+    // `supprimes` : ce qui a disparu, pour le journal d'audit.
+    return { deleted: count, skipped: references.size, criteria: where, supprimes: supprimables };
   };
 
   return { list, getById, create, update, remove, removeMany, pickAuditFields };
