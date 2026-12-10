@@ -23,13 +23,19 @@ describe('schemas/methodes', () => {
       expect(schema.createMethode.safeParse({ localiteId: 1, typeMethodeId: 2, interieurExterieur: 'exterieur' }).success).toBe(true);
     });
 
-    it('valide le format datetime-local pour datePose (avec et sans secondes)', () => {
-      expect(schema.createMethode.safeParse({ localiteId: 1, typeMethodeId: 2, datePose: '2026-01-15T08:30' }).success).toBe(true);
-      expect(schema.createMethode.safeParse({ localiteId: 1, typeMethodeId: 2, datePose: '2026-01-15T08:30:00' }).success).toBe(true);
+    it('accepte la date de collecte en AAAA-MM-JJ, avec ou sans heure', () => {
+      expect(schema.createMethode.safeParse({ localiteId: 1, typeMethodeId: 2, dateReleve: '2026-01-15' }).success).toBe(true);
+      expect(schema.createMethode.safeParse({ localiteId: 1, typeMethodeId: 2, dateReleve: '2026-01-15T08:30' }).success).toBe(true);
     });
 
-    it('rejette un datePose mal formé', () => {
-      expect(schema.createMethode.safeParse({ localiteId: 1, typeMethodeId: 2, datePose: '15/01/2026' }).success).toBe(false);
+    it('rejette une date de collecte mal formée', () => {
+      expect(schema.createMethode.safeParse({ localiteId: 1, typeMethodeId: 2, dateReleve: '15/01/2026' }).success).toBe(false);
+    });
+
+    it('ne laisse plus passer datePose : elle découle du type (2026-12-10)', () => {
+      const r = schema.createMethode.safeParse({ localiteId: 1, typeMethodeId: 2, datePose: '2026-01-14' });
+      expect(r.success).toBe(true);
+      expect(r.data.datePose).toBeUndefined();
     });
 
     it('coerce latitude/longitude string → number', () => {

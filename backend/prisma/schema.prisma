@@ -573,6 +573,10 @@ model TypeMethodeCollecte {
   // Protocole horodaté (ex: HLC) — pilote l'affichage du sélecteur de
   // tranche horaire sur les spécimens rattachés à une méthode de ce type.
   requiresTrancheHoraire Boolean  @default(false) @map("requires_tranche_horaire")
+  // Piège posé le soir et relevé le matin (2026-12-10) : la date de pose
+  // d'une méthode de ce type est la veille de sa date de collecte, sinon le
+  // jour même (collecte ponctuelle). Cf. src/utils/nuitPiege.js.
+  nocturne               Boolean  @default(false)
   actif                  Boolean  @default(true)
   createdAt              DateTime @default(now()) @map("created_at")
   updatedAt              DateTime @updatedAt @map("updated_at")

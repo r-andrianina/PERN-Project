@@ -3,8 +3,12 @@ const { z } = require('zod');
 const intId    = z.coerce.number().int().positive();
 const optIntId = intId.optional().nullable();
 const optFloat = z.coerce.number().optional().nullable();
-// Format natif d'un <input type="datetime-local"> : "YYYY-MM-DDTHH:mm"
-const datetimeStr = z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?$/).optional().nullable();
+// Date de collecte : "AAAA-MM-JJ" (<input type="date">). Une heure éventuelle
+// ("AAAA-MM-JJTHH:mm", ancien formulaire) est acceptée et ignorée.
+// datePose n'est plus acceptée : elle découle du type (utils/nuitPiege.js).
+const dateStr = z.string()
+  .regex(/^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(:\d{2})?)?$/, 'Date attendue au format AAAA-MM-JJ')
+  .optional().nullable();
 
 const INTERIEUR_EXTERIEUR = ['interieur', 'exterieur'];
 
@@ -17,8 +21,7 @@ const createMethode = z.object({
   latitude:            optFloat,
   longitude:           optFloat,
   altitudeM:           optFloat,
-  datePose:            datetimeStr,
-  dateReleve:          datetimeStr,
+  dateReleve:          dateStr,
   notes:               z.string().max(5000).optional().nullable(),
 });
 

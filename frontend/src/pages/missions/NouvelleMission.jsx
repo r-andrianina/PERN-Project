@@ -26,7 +26,7 @@ const defaultLocalite = () => ({
 
 const defaultMethode = () => ({
   typeMethodeId: '', numero: '1', typeHabitatId: '', typeEnvironnementId: '', interieurExterieur: '',
-  datePose: '', dateReleve: '', notes: '', latitude: '', longitude: '', altitudeM: '',
+  dateReleve: '', notes: '', latitude: '', longitude: '', altitudeM: '',
 });
 
 // ── Modal d'ajout/édition d'une méthode brouillon (pas encore persistée —
@@ -338,7 +338,6 @@ export default function NouvelleMission() {
             typeHabitatId:       m.typeHabitatId       ? parseInt(m.typeHabitatId)       : null,
             typeEnvironnementId: m.typeEnvironnementId ? parseInt(m.typeEnvironnementId) : null,
             interieurExterieur:  m.interieurExterieur || null,
-            datePose:            m.datePose   || null,
             dateReleve:          m.dateReleve || null,
             latitude:            m.latitude  || null,
             longitude:           m.longitude || null,
