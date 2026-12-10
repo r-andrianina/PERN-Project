@@ -95,13 +95,28 @@ async function seedReferentiel() {
   return { admin, cdc, genre, sousGenre, espece };
 }
 
+/**
+ * Jeton porté par le cookie de session d'une réponse (null s'il n'y en a pas).
+ * Depuis le 2026-12-10, le jeton n'est plus dans le corps : les tests le
+ * lisent dans Set-Cookie et l'envoient ensuite en Authorization: Bearer,
+ * toujours accepté par le serveur.
+ */
+function jetonDuCookie(res) {
+  const cookies = res.headers['set-cookie'] || [];
+  const c = cookies.find((x) => x.startsWith('sm_session='));
+  if (!c) return null;
+  const valeur = c.split(';')[0].slice('sm_session='.length);
+  return valeur ? decodeURIComponent(valeur) : null;
+}
+
 /** Jeton d'un utilisateur, obtenu par la vraie route de connexion. */
 async function connecter(email = 'admin@test.local', motDePasse = MDP_TEST) {
   const r = await request(app).post('/api/v1/auth/login').send({ email, password: motDePasse });
-  if (!r.body.token) {
+  const jeton = jetonDuCookie(r);
+  if (!jeton) {
     throw new Error(`Connexion impossible (${r.status}) : ${JSON.stringify(r.body)}`);
   }
-  return r.body.token;
+  return jeton;
 }
 
 // En-têtes du modèle d'import, dans l'ordre attendu.
@@ -160,7 +175,7 @@ async function tubesDeLaMission(ordreMission) {
 
 module.exports = {
   MDP_TEST, COLONNES, LIGNE_TYPE,
-  resetBase, seedReferentiel, connecter,
+  resetBase, seedReferentiel, connecter, jetonDuCookie,
   fabriquerXlsx, importer, tubesDeLaMission,
   prisma, app, request,
 };

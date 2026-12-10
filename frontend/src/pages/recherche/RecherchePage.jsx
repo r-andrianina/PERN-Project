@@ -383,12 +383,11 @@ export default function RecherchePage() {
   // Une réponse d'erreur était auparavant enregistrée telle quelle en .xlsx
   // (un JSON illisible) : on la lit maintenant et on l'affiche.
   const handleExport = async (format = 'standard') => {
-    const token = localStorage.getItem('token');
     const params = new URLSearchParams(searchParams);
     if (format !== 'standard') params.set('format', format);
     try {
       const r = await fetch(`${api.defaults.baseURL}/recherche/specimens/export?${params}`, {
-        headers: { Authorization: `Bearer ${token}` },
+        credentials: 'include', // cookie de session HttpOnly
       });
       if (!r.ok) {
         const corps = await r.json().catch(() => ({}));

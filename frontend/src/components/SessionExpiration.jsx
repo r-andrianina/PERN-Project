@@ -13,7 +13,7 @@ import api from '../api/axios';
 import useAuthStore from '../store/authStore';
 import { toast } from '../lib/toast';
 import { useT, interpolate } from '../lib/i18n';
-import { expirationDuJeton, AVERTIR_AVANT_MS } from '../lib/session';
+import { AVERTIR_AVANT_MS } from '../lib/session';
 
 // Le minuteur d'un onglet en arrière-plan est ralenti par le navigateur : le
 // retour sur l'onglet force donc un nouveau calcul (visibilitychange).
@@ -21,8 +21,8 @@ const INTERVALLE_MS = 15_000;
 
 export default function SessionExpiration() {
   const t = useT();
-  const token      = useAuthStore((s) => s.token);
-  const setToken   = useAuthStore((s) => s.setToken);
+  const expiration    = useAuthStore((s) => s.expiresAt);
+  const setExpiration = useAuthStore((s) => s.setExpiration);
   const updateUser = useAuthStore((s) => s.updateUser);
   const logout     = useAuthStore((s) => s.logout);
 
@@ -39,8 +39,7 @@ export default function SessionExpiration() {
     };
   }, []);
 
-  const expiration = token ? expirationDuJeton(token) : null;
-  const reste = expiration === null ? null : expiration - maintenant;
+  const reste = !expiration ? null : expiration - maintenant;
   const expiree = reste !== null && reste <= 0;
 
   useEffect(() => {
@@ -55,7 +54,7 @@ export default function SessionExpiration() {
     setEnCours(true);
     try {
       const { data } = await api.post('/auth/refresh');
-      setToken(data.token);
+      setExpiration(data.expiresAt);
       if (data.user) updateUser(data.user);
       setMaintenant(Date.now());
       toast.success(t('session.prolongee'));

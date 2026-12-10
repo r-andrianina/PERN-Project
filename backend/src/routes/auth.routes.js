@@ -19,9 +19,10 @@ router.post('/login',    loginLimiter, loginIpLimiter, validate(schema.login), a
 // Mot de passe par lien à usage unique (cf. motDePasse.controller.js)
 router.post('/mot-de-passe-oublie',          reinitLimiter, validate(schema.demandeReinit), asyncHandler(mdpCtrl.demander));
 router.post('/lien-mot-de-passe/verifier',  lienLimiter,   validate(schema.verifierLien),  asyncHandler(mdpCtrl.verifierLien));
-router.post('/lien-mot-de-passe/utiliser',  lienLimiter,   validate(schema.utiliserLien),  asyncHandler(mdpCtrl.utiliserLien(authCtrl.signToken)));
+router.post('/lien-mot-de-passe/utiliser',  lienLimiter,   validate(schema.utiliserLien),  asyncHandler(mdpCtrl.utiliserLien));
 
 // ── Authentifiées ─────────────────────────────────────────────
+router.post('/logout', authCtrl.logout);
 router.get('/me', verifyToken, asyncHandler(authCtrl.me));
 // Prolonge la session : verifyToken refait les contrôles de révocation
 // (compte actif, mot de passe inchangé) avant d'émettre un nouveau jeton.

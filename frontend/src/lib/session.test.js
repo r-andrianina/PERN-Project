@@ -1,34 +1,25 @@
 import { describe, it, expect } from 'vitest';
-import { expirationDuJeton, jetonExpire, cheminDeRetour, urlDeConnexion } from './session';
+import { lireExpiration, sessionExpiree, cheminDeRetour, urlDeConnexion } from './session';
 
-// JWT non signé fabriqué pour le test : seule la charge utile est lue.
-const jeton = (charge) => {
-  const b64 = btoa(JSON.stringify(charge)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-  return `eyJhbGciOiJIUzI1NiJ9.${b64}.signature`;
-};
-
-describe('expirationDuJeton', () => {
-  it('lit exp en millisecondes', () => {
-    expect(expirationDuJeton(jeton({ id: 1, exp: 1_800_000_000 }))).toBe(1_800_000_000_000);
+describe('lireExpiration', () => {
+  it('lit une échéance en millisecondes', () => {
+    expect(lireExpiration('1800000000000')).toBe(1_800_000_000_000);
   });
-  it('décode le base64url (caractères accentués du nom)', () => {
-    expect(expirationDuJeton(jeton({ nom: 'Rakotoarisoa éè', exp: 100 }))).toBe(100_000);
-  });
-  it('renvoie null sur un jeton illisible ou sans exp', () => {
-    expect(expirationDuJeton('nimportequoi')).toBeNull();
-    expect(expirationDuJeton(null)).toBeNull();
-    expect(expirationDuJeton(jeton({ id: 1 }))).toBeNull();
+  it('renvoie null sur une valeur absente ou illisible', () => {
+    expect(lireExpiration(null)).toBeNull();
+    expect(lireExpiration('')).toBeNull();
+    expect(lireExpiration('nimportequoi')).toBeNull();
+    expect(lireExpiration('-5')).toBeNull();
   });
 });
 
-describe('jetonExpire', () => {
+describe('sessionExpiree', () => {
   it('compare à l\'instant donné', () => {
-    const j = jeton({ exp: 1000 });
-    expect(jetonExpire(j, 999_000)).toBe(false);
-    expect(jetonExpire(j, 1_000_000)).toBe(true);
+    expect(sessionExpiree(1_000_000, 999_000)).toBe(false);
+    expect(sessionExpiree(1_000_000, 1_000_000)).toBe(true);
   });
-  it('un jeton illisible est expiré', () => {
-    expect(jetonExpire('abc')).toBe(true);
+  it('une échéance inconnue est expirée', () => {
+    expect(sessionExpiree(null)).toBe(true);
   });
 });
 

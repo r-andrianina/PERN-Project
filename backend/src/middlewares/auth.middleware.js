@@ -4,6 +4,7 @@
 const jwt    = require('jsonwebtoken');
 const prisma = require('../config/prisma');
 const { ROLE_LEVELS, BYPASS_ROLES, PERMISSIONS, peut } = require('../config/rbac');
+const { jetonDeLaRequete, ecritureSansEntete } = require('../utils/sessionCookie');
 
 // =============================================================
 //  RÉVOCATION DE SESSION (B2)
@@ -70,15 +71,23 @@ async function enforceAccountActive(req, res) {
 //  VÉRIFICATION DU TOKEN JWT
 // =============================================================
 
+// Le jeton vient du cookie HttpOnly posé à la connexion (navigateur) ou de
+// l'en-tête Authorization (tests, script de fumée) — cf. utils/sessionCookie.js.
 const verifyToken = async (req, res, next) => {
-  const authHeader = req.headers['authorization'];
-  const token = authHeader && authHeader.split(' ')[1];
+  const { jeton, source } = jetonDeLaRequete(req);
 
-  if (!token) return res.status(401).json({ error: 'Accès refusé — token manquant' });
+  if (!jeton) return res.status(401).json({ error: 'Accès refusé — token manquant' });
+
+  // Écriture portée par le cookie sans l'en-tête de l'application : un vieux
+  // client ou une requête forgée depuis un autre site. 403 et non 401 : la
+  // session est valide, c'est la requête qui est refusée.
+  if (ecritureSansEntete(req, source)) {
+    return res.status(403).json({ error: 'Requête refusée — en-tête de l\'application manquant.' });
+  }
 
   let decoded;
   try {
-    decoded = jwt.verify(token, process.env.JWT_SECRET);
+    decoded = jwt.verify(jeton, process.env.JWT_SECRET);
   } catch {
     // 401 = non authentifié (token absent/expiré/invalide)
     // L'intercepteur Axios redirige automatiquement vers /login sur 401
@@ -90,25 +99,10 @@ const verifyToken = async (req, res, next) => {
   next();
 };
 
-// Variante SSE : EventSource (navigateur) ne peut pas envoyer de headers personnalisés,
-// donc on accepte le token depuis le header Authorization OU depuis ?token= en query param.
-const verifyTokenSSE = async (req, res, next) => {
-  const authHeader = req.headers['authorization'];
-  const token = (authHeader && authHeader.split(' ')[1]) || req.query.token;
-
-  if (!token) return res.status(401).json({ error: 'Accès refusé — token manquant' });
-
-  let decoded;
-  try {
-    decoded = jwt.verify(token, process.env.JWT_SECRET);
-  } catch {
-    return res.status(401).json({ error: 'Session expirée — veuillez vous reconnecter.' });
-  }
-
-  req.user = decoded;
-  if (!(await enforceAccountActive(req, res))) return;
-  next();
-};
+// Flux SSE : EventSource n'envoie pas d'en-tête personnalisé, mais il envoie
+// le cookie (withCredentials). Le jeton ne passe donc plus dans l'adresse
+// (?token=, supprimé le 2026-12-10) : la vérification est la même.
+const verifyTokenSSE = verifyToken;
 
 // =============================================================
 //  HIÉRARCHIE DES RÔLES — source unique dans config/rbac.js (F2)
