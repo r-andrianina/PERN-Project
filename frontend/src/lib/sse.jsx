@@ -13,10 +13,10 @@
 // Un flux par session rend ce compte exact au lieu de le renommer.
 //
 // ── Ce que le partage apporte encore ──
-// · Le jeton vient de `authStore` et non plus d'une lecture ponctuelle de
-//   `localStorage` au montage : une déconnexion ferme le flux, une reconnexion
-//   ou un jeton ré-émis le recrée. Les trois consommateurs gardaient sinon une
-//   connexion signée d'un jeton périmé jusqu'à leur démontage.
+// · L'état de session vient de `authStore` : une déconnexion ferme le flux,
+//   une reconnexion le recrée. Le flux s'authentifie par le cookie de session
+//   (withCredentials) — le jeton ne passe plus dans l'adresse depuis le
+//   2026-12-10, où il finissait dans les journaux des intermédiaires.
 // · Les abonnés n'ont plus besoin de rappels stables. Le handler est lu dans
 //   une ref à chaque émission, donc un `useCallback` oublié ne provoque plus
 //   de cycle fermeture/réouverture de connexion à chaque rendu.
@@ -26,7 +26,7 @@ import useAuthStore from '../store/authStore';
 import { SseContext, EVENEMENTS } from './sseContext';
 
 export function SseProvider({ children }) {
-  const token = useAuthStore((s) => s.token);
+  const connecte = useAuthStore((s) => !!s.expiresAt);
   const [etat, setEtat] = useState('connecting');
 
   // Map<nomEvenement, Set<handler>>. Une ref et non un state : s'abonner ne
@@ -34,10 +34,10 @@ export function SseProvider({ children }) {
   const abonnes = useRef(new Map());
 
   useEffect(() => {
-    if (!token) { setEtat('offline'); return undefined; }
+    if (!connecte) { setEtat('offline'); return undefined; }
 
     const apiUrl = import.meta.env.VITE_API_URL ?? 'http://localhost:3000/api/v1';
-    const es = new EventSource(`${apiUrl}/notifications/stream?token=${encodeURIComponent(token)}`);
+    const es = new EventSource(`${apiUrl}/notifications/stream`, { withCredentials: true });
 
     // Une copie de l'ensemble avant diffusion : un abonné qui se désabonne
     // depuis son propre handler modifierait le Set en cours d'itération.
@@ -62,7 +62,7 @@ export function SseProvider({ children }) {
       poses.forEach(([nom, f]) => es.removeEventListener(nom, f));
       es.close();
     };
-  }, [token]);
+  }, [connecte]);
 
   // `abonnes` est une ref stable : la valeur ne change qu'avec l'état, donc
   // un changement d'état ne réabonne personne.

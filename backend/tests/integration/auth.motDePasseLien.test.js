@@ -9,7 +9,7 @@
 // · un compte créé sans mot de passe reçoit un lien d'activation.
 
 const bcrypt = require('bcryptjs');
-const { resetBase, seedReferentiel, connecter, MDP_TEST, prisma, app, request } = require('./helpers');
+const { resetBase, seedReferentiel, connecter, jetonDuCookie, MDP_TEST, prisma, app, request } = require('./helpers');
 const { empreinteDuCode } = require('../../src/controllers/motDePasse.controller');
 
 const NOUVEAU_MDP = 'NouveauMdp2026';
@@ -106,10 +106,11 @@ describe('Lien de réinitialisation', () => {
     await new Promise((r) => setTimeout(r, 1100));
     const u = await utiliser(g.body.code);
     expect(u.status).toBe(200);
-    expect(u.body.token).toBeTruthy();
+    expect(u.body.token).toBeUndefined();
+    expect(jetonDuCookie(u)).toBeTruthy();
     expect(u.body.user.passwordHash).toBeUndefined();
 
-    const moi = await request(app).get('/api/v1/auth/me').set('Authorization', `Bearer ${u.body.token}`);
+    const moi = await request(app).get('/api/v1/auth/me').set('Authorization', `Bearer ${jetonDuCookie(u)}`);
     expect(moi.status).toBe(200);
     const ancienne = await request(app).get('/api/v1/auth/me').set('Authorization', `Bearer ${ancienneSession}`);
     expect(ancienne.status).toBe(401);

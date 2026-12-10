@@ -22,7 +22,7 @@ async function call(method, path, body, opts = {}) {
   });
   let json = null;
   try { json = await r.json(); } catch {}
-  return { status: r.status, body: json };
+  return { status: r.status, body: json, headers: r.headers };
 }
 
 async function expect(label, fn) {
@@ -52,8 +52,10 @@ async function expect(label, fn) {
       password: 'Admin1234!',
     }, { noAuth: true });
     if (r.status !== 200) throw new Error(`status ${r.status} — ${JSON.stringify(r.body)}`);
-    if (!r.body.token)    throw new Error('pas de token');
-    token = r.body.token;
+    // Le jeton est dans le cookie de session depuis le 2026-12-10.
+    const cookie = (r.headers.getSetCookie?.() ?? []).find((c) => c.startsWith('sm_session='));
+    if (!cookie) throw new Error('pas de cookie de session');
+    token = decodeURIComponent(cookie.split(';')[0].slice('sm_session='.length));
   });
 
   // 3. Dictionnaire — taxonomies

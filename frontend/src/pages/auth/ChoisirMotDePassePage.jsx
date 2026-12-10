@@ -57,7 +57,7 @@ export default function ChoisirMotDePassePage() {
     setEnvoi(true); setErreur(null);
     try {
       const { data } = await api.post('/auth/lien-mot-de-passe/utiliser', { code, password: mdp });
-      ouvrirSession(data.token, data.user);
+      ouvrirSession(data.user, data.expiresAt);
       navigate('/dashboard', { replace: true });
     } catch (err) {
       if (err.response?.status === 410) setEtat('invalide');

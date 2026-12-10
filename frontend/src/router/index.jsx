@@ -80,17 +80,19 @@ const VersConnexion = () => {
   return <Navigate to={urlDeConnexion(pathname + search)} replace />;
 };
 
+// `expiresAt` marque une session ouverte : le jeton lui-même est dans un
+// cookie HttpOnly que l'écran ne voit pas (2026-12-10).
 const ProtectedRoute = ({ children }) => {
-  const token = useAuthStore((s) => s.token);
-  if (!token) return <VersConnexion />;
+  const connecte = useAuthStore((s) => !!s.expiresAt);
+  if (!connecte) return <VersConnexion />;
   return children;
 };
 
 
 const PublicRoute = ({ children }) => {
-  const token = useAuthStore((s) => s.token);
+  const connecte = useAuthStore((s) => !!s.expiresAt);
   const [params] = useSearchParams();
-  if (token) return <Navigate to={cheminDeRetour(params.get('retour'))} replace />;
+  if (connecte) return <Navigate to={cheminDeRetour(params.get('retour'))} replace />;
   return children;
 };
 
@@ -98,8 +100,8 @@ const PublicRoute = ({ children }) => {
 // permission de lib/roles.js, comme le serveur (requirePermission). Le bouton
 // caché ne suffit pas : l'adresse tapée à la main doit aussi être refusée.
 const PermissionRoute = ({ children, permission }) => {
-  const { token, user } = useAuthStore();
-  if (!token) return <VersConnexion />;
+  const { expiresAt, user } = useAuthStore();
+  if (!expiresAt) return <VersConnexion />;
   if (!peut(user?.role, permission)) return <Navigate to="/dashboard" replace />;
   return children;
 };

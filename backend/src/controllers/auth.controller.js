@@ -1,7 +1,6 @@
 // backend/src/controllers/auth.controller.js
 
 const bcrypt     = require('bcryptjs');
-const jwt        = require('jsonwebtoken');
 const prisma     = require('../config/prisma');
 const sseManager = require('../utils/sseManager');
 const { logAudit, ACTIONS } = require('../utils/audit');
@@ -9,6 +8,7 @@ const { invalidateSpecimenCache, invalidateUserStatus } = require('../middleware
 const { ROLE_ORDER } = require('../config/rbac');
 const crypto     = require('crypto');
 const { creerLien } = require('./motDePasse.controller');
+const { ouvrirSession, fermerSession } = require('../utils/sessionCookie');
 
 const USER_SELECT = {
   id: true, nom: true, prenom: true, email: true,
@@ -17,23 +17,8 @@ const USER_SELECT = {
   reinitDemandeeAt: true,
 };
 
-// Signe un JWT (8 h) à partir d'un enregistrement utilisateur. Factorisé pour
-// que login et changePassword produisent exactement le même payload — voir
-// enforceAccountActive (auth.middleware) qui s'appuie sur l'iat pour la
-// révocation sur changement de mot de passe.
-const signToken = (user) =>
-  jwt.sign(
-    {
-      id:                 user.id,
-      email:              user.email,
-      role:               user.role,
-      nom:                user.nom,
-      prenom:             user.prenom,
-      specimensAutorises: user.specimensAutorises,
-    },
-    process.env.JWT_SECRET,
-    { expiresIn: '8h' }
-  );
+// Depuis le 2026-12-10, le jeton part dans un cookie HttpOnly
+// (utils/sessionCookie.js) : les réponses ne renvoient plus que `expiresAt`.
 
 // =============================================================
 //  REGISTER
@@ -133,7 +118,7 @@ const login = async (req, res) => {
     return res.status(403).json({ error: 'Votre compte est en attente de validation par un administrateur.' });
   }
 
-  const token = signToken(user);
+  const expiresAt = ouvrirSession(req, res, user);
 
   // Connexion réussie. `logAudit` avale ses propres erreurs : l'audit ne doit
   // jamais empêcher un utilisateur légitime de se connecter.
@@ -149,7 +134,7 @@ const login = async (req, res) => {
 
   return res.json({
     message: 'Connexion réussie',
-    token,
+    expiresAt,
     user: {
       id:                 user.id,
       nom:                user.nom,
@@ -185,7 +170,18 @@ const refresh = async (req, res) => {
     return res.status(401).json({ error: 'Compte désactivé ou introuvable — veuillez vous reconnecter.' });
   }
   const { actif: _actif, createdAt: _createdAt, reinitDemandeeAt: _demande, ...profil } = user;
-  return res.json({ token: signToken(user), user: profil });
+  return res.json({ expiresAt: ouvrirSession(req, res, user), user: profil });
+};
+
+// =============================================================
+//  LOGOUT — efface le cookie de session
+//  Sans authentification : une session déjà expirée doit pouvoir être
+//  fermée, et effacer un cookie ne révèle ni ne modifie rien.
+// =============================================================
+
+const logout = (req, res) => {
+  fermerSession(req, res);
+  return res.json({ message: 'Déconnecté' });
 };
 
 // =============================================================
@@ -473,9 +469,9 @@ const changePassword = async (req, res) => {
   // On ré-émet un token frais pour la session courante : son iat est postérieur
   // (ou égal à la seconde près) à passwordChangedAt, donc il n'est PAS révoqué —
   // l'utilisateur qui change son mot de passe reste connecté ici, seules ses
-  // autres sessions sont coupées. Le frontend remplace le token stocké.
-  const token = signToken(user);
-  return res.json({ message: 'Mot de passe modifié avec succès', token });
+  // autres sessions sont coupées. Le cookie est remplacé par le nouveau jeton.
+  const expiresAt = ouvrirSession(req, res, user);
+  return res.json({ message: 'Mot de passe modifié avec succès', expiresAt });
 };
 
 // =============================================================
@@ -519,7 +515,7 @@ const kickUser = async (req, res) => {
 };
 
 module.exports = {
-  register, login, me, refresh, signToken,
+  register, login, logout, me, refresh,
   listUsers, createUser, updateUser,
   activateUser, updateSpecimenAccess,
   deleteUser, changePassword,
