@@ -11,6 +11,7 @@ const { resolveSpecimenTaxonomyIdCached, decomposeTaxon } = require('../utils/ta
 const { chargerEquipes } = require('../utils/missionEquipe');
 const { formatTrancheHoraire } = require('../utils/trancheHoraire');
 const { generateMany } = require('../utils/idTerrain');
+const { fixerDateMethodeImport } = require('../utils/nuitPiege');
 const { countSpecimenRefs, refsReason, findReferencedSpecimenIds, effacerHistorique } = require('../utils/specimenRefs');
 const { logAudit, ACTIONS, detailSuppressionGroupee } = require('../utils/audit');
 const { chargerClasseurUtilisateur, premiereFeuille, assertVolumeTraitable } = require('../utils/excelGuards');
@@ -156,6 +157,10 @@ const importExcel = async (req, res) => {
       dateCollecte, notes,
     });
   }
+
+  // Méthode encore sans date : le fichier la fixe s'il ne porte qu'une date
+  // (refus sinon) — cf. utils/nuitPiege.js. Avant les identifiants (mois de pose).
+  await fixerDateMethodeImport(prisma, parseInt(methodeId), dataRows);
 
   if (dataRows.length > 0) {
     // Génération en série des idTerrain (un par ligne)

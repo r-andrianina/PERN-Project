@@ -200,9 +200,12 @@ async function main() {
     { code: 'PYR',      nom: 'Pyrethrum Spray Catch',    description: 'Méthode chimique de capture des insectes à l\'intérieur des habitations' },
     { code: 'AUTRE-METHODE', nom: 'Autre',               description: 'Méthode de capture non listée (code SOP : Other) — préciser en remarque' },
   ];
+  // Pièges de nuit : la date de pose est la veille de la date de collecte
+  // (cf. src/utils/nuitPiege.js, migration 20261210110000_methode_nocturne).
+  const NOCTURNES = new Set(['CDC', 'BG', 'HLC', 'DN', 'PMT', 'ZP-DP', 'PIEGE-CO2', 'BTS', 'SHERMAN', 'PIEGE-RG']);
   for (const t of typesMethode) {
     await prisma.typeMethodeCollecte.upsert({
-      where: { code: t.code }, update: {}, create: t,
+      where: { code: t.code }, update: {}, create: { ...t, nocturne: NOCTURNES.has(t.code) },
     });
   }
   console.log('Types de méthode OK');

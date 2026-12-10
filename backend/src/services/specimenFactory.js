@@ -28,6 +28,7 @@ const { validatePlacement, nextAvailablePositions } = require('../utils/containe
 const { countSpecimenRefs, findReferencedSpecimenIds, effacerHistorique } = require('../utils/specimenRefs');
 const { getAccessibleProjetIds, canBypass, projetScopeWhere, assertProjetAccessible } = require('../utils/access');
 const { libelleTaxonomie, TAXONOMIE_INCLUDE } = require('../utils/taxonomyResolve');
+const { jourUTC, datesMethode } = require('../utils/nuitPiege');
 
 // Provenance de l'identification (audit 2026-12-09). Ces champs ne sont pas
 // des colonnes du spécimen : ils alimentent l'historique des déterminations.
@@ -190,7 +191,10 @@ function createSpecimenService(config) {
 
     const methode = await prisma.methodeCollecte.findUnique({
       where: { id: parseInt(methodeId) },
-      include: { localite: { select: { id: true, mission: { select: { projetId: true } } } } },
+      include: {
+        localite:    { select: { id: true, mission: { select: { projetId: true } } } },
+        typeMethode: { select: { nocturne: true } },
+      },
     });
     if (!methode) throw AppError.notFound('Méthode introuvable');
     await assertMethodeAccessible(methode.localite.mission.projetId, user);
@@ -200,7 +204,7 @@ function createSpecimenService(config) {
     // Le champ libre du formulaire avait produit 313 specimens dates autrement
     // que leur methode, dont 10 avec un an d'ecart qu'aucun controle n'a vus.
     // Repli sur la valeur transmise uniquement si la methode n'a pas de releve.
-    const dateNuit = methode.dateReleve ?? (dateCollecte ? new Date(dateCollecte) : null);
+    let dateNuit = methode.dateReleve ?? (dateCollecte ? jourUTC(dateCollecte) : null);
     await assertHoteDeLaMethode(body.hoteId, methodeId);
 
     if (taxonomieId) {
@@ -225,6 +229,22 @@ function createSpecimenService(config) {
       container = await prisma.container.findUnique({ where: { id: cId } });
       if (!container) throw AppError.notFound('Container introuvable');
       assertTypeContainer(container);
+    }
+
+    // Méthode planifiée sans date (générée en lot avant le terrain) : le
+    // premier spécimen daté fixe SA date de collecte, et la pose en découle.
+    // Sans cela, chaque spécimen gardait sa propre date et une même méthode
+    // couvrait plusieurs nuits — le modèle abandonné le 2026-09-16, revenu par
+    // ce chemin jusqu'au 2026-12-10. Écrit avant la génération des
+    // identifiants, qui lisent le mois de pose. Le filtre dateReleve: null
+    // départage deux premiers spécimens simultanés : le second suit le premier.
+    if (!methode.dateReleve && dateNuit) {
+      await prisma.methodeCollecte.updateMany({
+        where: { id: methode.id, dateReleve: null },
+        data:  datesMethode(dateNuit, methode.typeMethode.nocturne),
+      });
+      const fixee = await prisma.methodeCollecte.findUnique({ where: { id: methode.id }, select: { dateReleve: true } });
+      dateNuit = fixee.dateReleve;
     }
 
     const splitAllowed = cId && insertMode === 'split' && nbInt > 1

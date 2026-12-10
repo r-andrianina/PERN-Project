@@ -10,6 +10,7 @@ const fs      = require('fs');
 const { resolveSpecimenTaxonomyIdCached, decomposeTaxon } = require('../utils/taxonomyResolve');
 const { includeWithHote } = require('../utils/specimenSearch');
 const { generateMany } = require('../utils/idTerrain');
+const { fixerDateMethodeImport } = require('../utils/nuitPiege');
 const { refsReason } = require('../utils/specimenRefs');
 const { BLOOD_MEAL, normalizeKey } = require('../utils/importMappings');
 const { GORGEMENT_TIQUE } = require('../schemas/specimens.schema');
@@ -159,6 +160,10 @@ const importExcel = async (req, res) => {
       dateCollecte, notes,
     });
   }
+
+  // Méthode encore sans date : le fichier la fixe s'il ne porte qu'une date
+  // (refus sinon) — cf. utils/nuitPiege.js. Avant les identifiants (mois de pose).
+  await fixerDateMethodeImport(prisma, parseInt(methodeId), dataRows);
 
   if (dataRows.length > 0) {
     const idsTerrain = await generateMany(parseInt(methodeId), dataRows.length);

@@ -11,6 +11,7 @@ const getConfig = (t) => ({
     { name: 'nom',         label: t('referentielConfig.nomComplet'), required: true },
     { name: 'description', label: t('common.description'), type: 'textarea' },
     { name: 'requiresTrancheHoraire', label: t('referentielConfig.requiresTrancheHoraire'), type: 'checkbox', hint: t('referentielConfig.requiresTrancheHoraireHint') },
+    { name: 'nocturne', label: t('referentielConfig.nocturne'), type: 'checkbox', hint: t('referentielConfig.nocturneHint') },
   ],
   listColumns: [
     { key: 'code', header: t('referentielConfig.code'),
@@ -20,6 +21,10 @@ const getConfig = (t) => ({
       render: (i) => <span className="text-gray-500 text-xs">{i.description || '—'}</span> },
     { key: 'trancheHoraire', header: t('referentielConfig.trancheHoraireColumn'),
       render: (i) => i.requiresTrancheHoraire
+        ? <Badge tone="info">{t('common.yes')}</Badge>
+        : <span className="text-gray-400 text-xs">{t('common.no')}</span> },
+    { key: 'nocturne', header: t('referentielConfig.nocturneColumn'),
+      render: (i) => i.nocturne
         ? <Badge tone="info">{t('common.yes')}</Badge>
         : <span className="text-gray-400 text-xs">{t('common.no')}</span> },
     { key: 'usage',       header: t('referentielConfig.utilisations'),

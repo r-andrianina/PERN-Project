@@ -2,6 +2,10 @@ const prisma   = require('../config/prisma');
 const AppError = require('../utils/AppError');
 const { generateIdTerrain, getLocaliteByMethode, generateHoteId } = require('../utils/idTerrain');
 const { getAccessibleProjetIds, canBypass, projetScopeWhere, assertProjetAccessible } = require('../utils/access');
+const { jourUTC, datePoseDe, datesMethode } = require('../utils/nuitPiege');
+
+// Tables de spécimens dont la date de collecte suit celle de la méthode.
+const TABLES_SPECIMENS = ['moustique', 'tique', 'puce', 'phlebotome', 'culicoide', 'autreSpecimen'];
 
 const INCLUDE_REFS = {
   localite: {
@@ -10,7 +14,7 @@ const INCLUDE_REFS = {
       mission: { select: { id: true, ordreMission: true } },
     },
   },
-  typeMethode:       { select: { id: true, code: true, nom: true, requiresTrancheHoraire: true } },
+  typeMethode:       { select: { id: true, code: true, nom: true, requiresTrancheHoraire: true, nocturne: true } },
   typeHabitat:       { select: { id: true, nom: true } },
   typeEnvironnement: { select: { id: true, nom: true } },
 };
@@ -67,7 +71,9 @@ const getById = async (id, user) => {
 };
 
 const create = async (data) => {
-  const { localiteId, typeMethodeId, numero, typeHabitatId, typeEnvironnementId, interieurExterieur, latitude, longitude, altitudeM, datePose, dateReleve, notes } = data;
+  // datePose n'est plus saisie : elle découle de la date de collecte et du
+  // type de méthode (cf. utils/nuitPiege.js).
+  const { localiteId, typeMethodeId, numero, typeHabitatId, typeEnvironnementId, interieurExterieur, latitude, longitude, altitudeM, dateReleve, notes } = data;
 
   const [localite, typeMethode] = await Promise.all([
     prisma.localite.findUnique({ where: { id: parseInt(localiteId) } }),
@@ -88,8 +94,7 @@ const create = async (data) => {
       latitude:            latitude   ? parseFloat(latitude)  : null,
       longitude:           longitude  ? parseFloat(longitude) : null,
       altitudeM:           altitudeM  ? parseFloat(altitudeM) : null,
-      datePose:            datePose   ? new Date(datePose)   : null,
-      dateReleve:          dateReleve ? new Date(dateReleve) : null,
+      ...datesMethode(dateReleve, typeMethode.nocturne),
       notes:               notes      || null,
     },
     include: INCLUDE_REFS,
@@ -103,7 +108,7 @@ const update = async (id, data, user) => {
     const ids = await getAccessibleProjetIds(user.id, user.role);
     assertProjetAccessible(current.localite.mission.projetId, ids);
   }
-  const { typeMethodeId, numero, typeHabitatId, typeEnvironnementId, interieurExterieur, latitude, longitude, altitudeM, datePose, dateReleve, notes } = data;
+  const { typeMethodeId, numero, typeHabitatId, typeEnvironnementId, interieurExterieur, latitude, longitude, altitudeM, dateReleve, notes } = data;
   const patch = {};
   if (typeMethodeId       !== undefined) patch.typeMethodeId       = typeMethodeId       ? parseInt(typeMethodeId)       : null;
   if (numero              !== undefined) patch.numero              = numero ? parseInt(numero) : 1;
@@ -113,14 +118,54 @@ const update = async (id, data, user) => {
   if (latitude            !== undefined) patch.latitude            = latitude   ? parseFloat(latitude)  : null;
   if (longitude           !== undefined) patch.longitude           = longitude  ? parseFloat(longitude) : null;
   if (altitudeM           !== undefined) patch.altitudeM           = altitudeM  ? parseFloat(altitudeM) : null;
-  if (datePose            !== undefined) patch.datePose            = datePose   ? new Date(datePose)   : null;
-  if (dateReleve          !== undefined) patch.dateReleve          = dateReleve ? new Date(dateReleve) : null;
   if (notes               !== undefined) patch.notes               = notes;
 
-  return prisma.methodeCollecte.update({
+  // Date de collecte ou type changés : la pose est recalculée, et la date des
+  // spécimens déjà rattachés suit (elle découle de la méthode, cf.
+  // specimenFactory). Avant le 2026-12-10, corriger la date d'une méthode
+  // laissait ses spécimens à l'ancienne date.
+  let nouvelleDate = null;
+  if (dateReleve !== undefined || typeMethodeId !== undefined) {
+    const actuelle = await prisma.methodeCollecte.findUnique({
+      where: { id },
+      select: {
+        dateReleve: true, typeMethode: { select: { nocturne: true } },
+        _count: { select: { moustiques: true, tiques: true, puces: true, phlebotomes: true, culicoides: true, autresSpecimens: true } },
+      },
+    });
+    if (!actuelle) throw AppError.notFound('Méthode introuvable');
+
+    let nocturne = actuelle.typeMethode.nocturne;
+    if (patch.typeMethodeId) {
+      const type = await prisma.typeMethodeCollecte.findUnique({ where: { id: patch.typeMethodeId }, select: { nocturne: true } });
+      if (!type) throw AppError.notFound('Type de méthode introuvable');
+      nocturne = type.nocturne;
+    }
+
+    const releve = dateReleve !== undefined ? jourUTC(dateReleve) : actuelle.dateReleve;
+    const nbSpecimens = Object.values(actuelle._count).reduce((a, b) => a + b, 0);
+    if (!releve && nbSpecimens > 0) {
+      throw AppError.badRequest('La date de collecte ne peut pas être effacée : des spécimens sont rattachés à cette méthode.');
+    }
+    if (dateReleve !== undefined) patch.dateReleve = releve;
+    patch.datePose = datePoseDe(releve, nocturne);
+
+    const avant = actuelle.dateReleve ? actuelle.dateReleve.toISOString().slice(0, 10) : null;
+    const apres = releve ? releve.toISOString().slice(0, 10) : null;
+    if (nbSpecimens > 0 && avant !== apres) nouvelleDate = releve;
+  }
+
+  const ecriture = prisma.methodeCollecte.update({
     where: { id }, data: patch,
     include: { ...INCLUDE_REFS, _count: { select: { moustiques: true, tiques: true, puces: true, phlebotomes: true, culicoides: true } } },
   });
+  if (!nouvelleDate) return ecriture;
+
+  const resultats = await prisma.$transaction([
+    ecriture,
+    ...TABLES_SPECIMENS.map((t) => prisma[t].updateMany({ where: { methodeId: id }, data: { dateCollecte: nouvelleDate } })),
+  ]);
+  return resultats[0];
 };
 
 // Tout ce qui est rattaché à la méthode compte, hôtes et « autres spécimens »

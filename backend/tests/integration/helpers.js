@@ -71,8 +71,8 @@ async function seedReferentiel() {
   analyseLimiter.resetKey(String(admin.id));
 
   const [cdc] = await Promise.all([
-    prisma.typeMethodeCollecte.create({ data: { code: 'CDC', nom: 'CDC_LIGHT_TRAP' } }),
-    prisma.typeMethodeCollecte.create({ data: { code: 'BG',  nom: 'BIOGENTS_TRAP' } }),
+    prisma.typeMethodeCollecte.create({ data: { code: 'CDC', nom: 'CDC_LIGHT_TRAP', nocturne: true } }),
+    prisma.typeMethodeCollecte.create({ data: { code: 'BG',  nom: 'BIOGENTS_TRAP', nocturne: true } }),
     prisma.solutionConservation.create({ data: { nom: '95%_ETHANOL' } }),
   ]);
 
