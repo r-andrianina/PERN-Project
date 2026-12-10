@@ -304,7 +304,7 @@ model Mission {
   createdAt     DateTime  @default(now()) @map("created_at")
   updatedAt     DateTime  @updatedAt @map("updated_at")
 
-  projet      Projet         @relation(fields: [projetId], references: [id], onDelete: Cascade)
+  projet      Projet         @relation(fields: [projetId], references: [id], onDelete: Restrict)
   chefMission Personnel?     @relation("ChefMission", fields: [chefMissionId], references: [id], onDelete: SetNull)
   agents      MissionAgent[]
   localites   Localite[]
@@ -388,7 +388,7 @@ model Localite {
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
 
-  mission  Mission           @relation(fields: [missionId], references: [id], onDelete: Cascade)
+  mission  Mission           @relation(fields: [missionId], references: [id], onDelete: Restrict)
   methodes MethodeCollecte[]
   contacts LocaliteContact[]
 
@@ -447,10 +447,10 @@ model MethodeCollecte {
   createdAt           DateTime  @default(now()) @map("created_at")
   updatedAt           DateTime  @updatedAt @map("updated_at")
 
-  localite          Localite            @relation(fields: [localiteId], references: [id], onDelete: Cascade)
+  localite          Localite            @relation(fields: [localiteId], references: [id], onDelete: Restrict)
   typeMethode       TypeMethodeCollecte @relation(fields: [typeMethodeId], references: [id])
-  typeHabitat       TypeHabitat?        @relation(fields: [typeHabitatId], references: [id])
-  typeEnvironnement TypeEnvironnement?  @relation(fields: [typeEnvironnementId], references: [id])
+  typeHabitat       TypeHabitat?        @relation(fields: [typeHabitatId], references: [id], onDelete: Restrict)
+  typeEnvironnement TypeEnvironnement?  @relation(fields: [typeEnvironnementId], references: [id], onDelete: Restrict)
   moustiques        Moustique[]
   tiques            Tique[]
   puces             Puce[]
@@ -666,7 +666,7 @@ model Hote {
   notes           String?  @db.Text
   createdAt       DateTime @default(now()) @map("created_at")
 
-  methode       MethodeCollecte @relation(fields: [methodeId], references: [id], onDelete: Cascade)
+  methode       MethodeCollecte @relation(fields: [methodeId], references: [id], onDelete: Restrict)
   taxonomieHote TaxonomieHote   @relation(fields: [taxonomieHoteId], references: [id])
   tiques        Tique[]
   puces         Puce[]
@@ -710,11 +710,11 @@ model Moustique {
   createdAt      DateTime        @default(now()) @map("created_at")
   updatedAt      DateTime        @updatedAt @map("updated_at")
 
-  methode   MethodeCollecte       @relation(fields: [methodeId], references: [id], onDelete: Cascade)
-  localite  Localite              @relation(fields: [localiteId], references: [id], onDelete: Cascade)
+  methode   MethodeCollecte       @relation(fields: [methodeId], references: [id], onDelete: Restrict)
+  localite  Localite              @relation(fields: [localiteId], references: [id], onDelete: Restrict)
   taxonomie TaxonomieSpecimen     @relation(fields: [taxonomieId], references: [id])
-  solution  SolutionConservation? @relation(fields: [solutionId], references: [id])
-  container Container?            @relation(fields: [containerId], references: [id])
+  solution  SolutionConservation? @relation(fields: [solutionId], references: [id], onDelete: Restrict)
+  container Container?            @relation(fields: [containerId], references: [id], onDelete: Restrict)
 
   // Le numéro de tube terrain (SERIES) repart à 1 à chaque mission : le
   // protocole numérote <CODE_LOCALITE>_<n> par localité (cf. utils/idTerrain.js),
@@ -754,12 +754,12 @@ model Tique {
   createdAt       DateTime  @default(now()) @map("created_at")
   updatedAt       DateTime  @updatedAt @map("updated_at")
 
-  methode   MethodeCollecte       @relation(fields: [methodeId], references: [id], onDelete: Cascade)
-  localite  Localite              @relation(fields: [localiteId], references: [id], onDelete: Cascade)
-  hote      Hote?                 @relation(fields: [hoteId], references: [id])
+  methode   MethodeCollecte       @relation(fields: [methodeId], references: [id], onDelete: Restrict)
+  localite  Localite              @relation(fields: [localiteId], references: [id], onDelete: Restrict)
+  hote      Hote?                 @relation(fields: [hoteId], references: [id], onDelete: Restrict)
   taxonomie TaxonomieSpecimen     @relation(fields: [taxonomieId], references: [id])
-  solution  SolutionConservation? @relation(fields: [solutionId], references: [id])
-  container Container?            @relation(fields: [containerId], references: [id])
+  solution  SolutionConservation? @relation(fields: [solutionId], references: [id], onDelete: Restrict)
+  container Container?            @relation(fields: [containerId], references: [id], onDelete: Restrict)
 
   @@unique([localiteId, idTerrain])
   @@index([methodeId])
@@ -794,12 +794,12 @@ model Puce {
   createdAt    DateTime  @default(now()) @map("created_at")
   updatedAt    DateTime  @updatedAt @map("updated_at")
 
-  methode   MethodeCollecte       @relation(fields: [methodeId], references: [id], onDelete: Cascade)
-  localite  Localite              @relation(fields: [localiteId], references: [id], onDelete: Cascade)
-  hote      Hote?                 @relation(fields: [hoteId], references: [id])
+  methode   MethodeCollecte       @relation(fields: [methodeId], references: [id], onDelete: Restrict)
+  localite  Localite              @relation(fields: [localiteId], references: [id], onDelete: Restrict)
+  hote      Hote?                 @relation(fields: [hoteId], references: [id], onDelete: Restrict)
   taxonomie TaxonomieSpecimen     @relation(fields: [taxonomieId], references: [id])
-  solution  SolutionConservation? @relation(fields: [solutionId], references: [id])
-  container Container?            @relation(fields: [containerId], references: [id])
+  solution  SolutionConservation? @relation(fields: [solutionId], references: [id], onDelete: Restrict)
+  container Container?            @relation(fields: [containerId], references: [id], onDelete: Restrict)
 
   @@unique([localiteId, idTerrain])
   @@index([methodeId])
@@ -843,11 +843,11 @@ model Phlebotome {
   createdAt      DateTime       @default(now()) @map("created_at")
   updatedAt      DateTime       @updatedAt @map("updated_at")
 
-  methode   MethodeCollecte       @relation(fields: [methodeId], references: [id], onDelete: Cascade)
-  localite  Localite              @relation(fields: [localiteId], references: [id], onDelete: Cascade)
+  methode   MethodeCollecte       @relation(fields: [methodeId], references: [id], onDelete: Restrict)
+  localite  Localite              @relation(fields: [localiteId], references: [id], onDelete: Restrict)
   taxonomie TaxonomieSpecimen     @relation(fields: [taxonomieId], references: [id])
-  solution  SolutionConservation? @relation(fields: [solutionId], references: [id])
-  container Container?            @relation(fields: [containerId], references: [id])
+  solution  SolutionConservation? @relation(fields: [solutionId], references: [id], onDelete: Restrict)
+  container Container?            @relation(fields: [containerId], references: [id], onDelete: Restrict)
 
   @@unique([localiteId, idTerrain])
   @@index([methodeId])
@@ -891,11 +891,11 @@ model Culicoide {
   createdAt        DateTime                  @default(now()) @map("created_at")
   updatedAt        DateTime                  @updatedAt @map("updated_at")
 
-  methode   MethodeCollecte       @relation(fields: [methodeId], references: [id], onDelete: Cascade)
-  localite  Localite              @relation(fields: [localiteId], references: [id], onDelete: Cascade)
+  methode   MethodeCollecte       @relation(fields: [methodeId], references: [id], onDelete: Restrict)
+  localite  Localite              @relation(fields: [localiteId], references: [id], onDelete: Restrict)
   taxonomie TaxonomieSpecimen     @relation(fields: [taxonomieId], references: [id])
-  solution  SolutionConservation? @relation(fields: [solutionId], references: [id])
-  container Container?            @relation(fields: [containerId], references: [id])
+  solution  SolutionConservation? @relation(fields: [solutionId], references: [id], onDelete: Restrict)
+  container Container?            @relation(fields: [containerId], references: [id], onDelete: Restrict)
 
   @@unique([localiteId, idTerrain])
   @@index([methodeId])
@@ -979,12 +979,12 @@ model AutreSpecimen {
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
 
-  methode      MethodeCollecte       @relation(fields: [methodeId], references: [id], onDelete: Cascade)
-  localite     Localite              @relation(fields: [localiteId], references: [id], onDelete: Cascade)
+  methode      MethodeCollecte       @relation(fields: [methodeId], references: [id], onDelete: Restrict)
+  localite     Localite              @relation(fields: [localiteId], references: [id], onDelete: Restrict)
   typeSpecimen TypeAutreSpecimen     @relation(fields: [typeSpecimenId], references: [id])
-  taxonomie    TaxonomieSpecimen?    @relation(fields: [taxonomieId], references: [id])
-  solution     SolutionConservation? @relation(fields: [solutionId], references: [id])
-  container    Container?            @relation(fields: [containerId], references: [id])
+  taxonomie    TaxonomieSpecimen?    @relation(fields: [taxonomieId], references: [id], onDelete: Restrict)
+  solution     SolutionConservation? @relation(fields: [solutionId], references: [id], onDelete: Restrict)
+  container    Container?            @relation(fields: [containerId], references: [id], onDelete: Restrict)
 
   @@unique([localiteId, idTerrain])
   @@index([containerId])
@@ -1377,7 +1377,7 @@ model DeterminationSpecimen {
   createdAt          DateTime              @default(now()) @map("created_at")
 
   taxonomie    TaxonomieSpecimen? @relation(fields: [taxonomieId], references: [id], onDelete: SetNull)
-  identifiePar Personnel?         @relation(fields: [identifieParId], references: [id], onDelete: SetNull)
+  identifiePar Personnel?         @relation(fields: [identifieParId], references: [id], onDelete: Restrict)
   saisiPar     User?              @relation(fields: [saisiParId], references: [id], onDelete: SetNull)
 
   @@index([specimenType, specimenId, createdAt])

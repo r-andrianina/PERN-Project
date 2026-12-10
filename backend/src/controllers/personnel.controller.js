@@ -50,7 +50,7 @@ const base = createReferentielController({
   searchFields:   ['nom', 'fonction', 'equipe'],
   // Les _count restent : la suppression les additionne pour refuser d'effacer
   // une fiche utilisée, et là, un double compte ne change pas la réponse.
-  relationsCount: { missionsChef: true, missions: true },
+  relationsCount: { missionsChef: true, missions: true, identifications: true },
   enrichirListe:  ajouterNbMissions,
   label:          'Personne',
 });

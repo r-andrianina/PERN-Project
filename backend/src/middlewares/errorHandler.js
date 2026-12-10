@@ -71,6 +71,11 @@ const errorHandler = (err, req, res, next) => { // eslint-disable-line no-unused
     return res.status(409).json({ error: `Valeur déjà existante (${field})` });
   }
   if (err.code === 'P2003') {
+    // Sur une suppression, c'est le RESTRICT de la base (2026-12-10) : des
+    // données y sont encore rattachées. Ailleurs, une référence inexistante.
+    if (req.method === 'DELETE') {
+      return res.status(409).json({ error: 'Suppression impossible — des données y sont encore rattachées.' });
+    }
     return res.status(400).json({ error: 'Référence invalide — ressource liée introuvable' });
   }
   if (err.code === 'P2016') {
