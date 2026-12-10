@@ -123,11 +123,14 @@ const update = async (id, data, user) => {
   });
 };
 
+// Tout ce qui est rattaché à la méthode compte, hôtes et « autres spécimens »
+// compris : jusqu'au 2026-12-10 ils n'étaient pas comptés, et la base les
+// effaçait en cascade sans avertissement (hôtes avec biométrie et dissection).
 const remove = async (id, user) => {
   const methode = await prisma.methodeCollecte.findUnique({
     where: { id },
     include: {
-      _count: { select: { moustiques: true, tiques: true, puces: true, phlebotomes: true, culicoides: true } },
+      _count: { select: { moustiques: true, tiques: true, puces: true, phlebotomes: true, culicoides: true, autresSpecimens: true, hotes: true } },
       localite: { select: { mission: { select: { projetId: true } } } },
     },
   });
@@ -136,8 +139,10 @@ const remove = async (id, user) => {
     const ids = await getAccessibleProjetIds(user.id, user.role);
     assertProjetAccessible(methode.localite.mission.projetId, ids);
   }
-  const total = methode._count.moustiques + methode._count.tiques + methode._count.puces + methode._count.phlebotomes + methode._count.culicoides;
+  const { hotes, ...specimens } = methode._count;
+  const total = Object.values(specimens).reduce((a, b) => a + b, 0);
   if (total > 0) throw AppError.conflict(`Impossible — ${total} spécimen(s) liés à cette méthode.`);
+  if (hotes > 0) throw AppError.conflict(`Impossible — ${hotes} hôte(s) liés à cette méthode. Supprimez-les d'abord.`);
   await prisma.methodeCollecte.delete({ where: { id } });
 };
 

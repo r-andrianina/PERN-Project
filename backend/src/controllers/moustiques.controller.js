@@ -11,7 +11,7 @@ const { resolveSpecimenTaxonomyIdCached, decomposeTaxon } = require('../utils/ta
 const { chargerEquipes } = require('../utils/missionEquipe');
 const { formatTrancheHoraire } = require('../utils/trancheHoraire');
 const { generateMany } = require('../utils/idTerrain');
-const { countSpecimenRefs, refsReason, findReferencedSpecimenIds } = require('../utils/specimenRefs');
+const { countSpecimenRefs, refsReason, findReferencedSpecimenIds, effacerHistorique } = require('../utils/specimenRefs');
 const { logAudit, ACTIONS, detailSuppressionGroupee } = require('../utils/audit');
 const { chargerClasseurUtilisateur, premiereFeuille, assertVolumeTraitable } = require('../utils/excelGuards');
 const { BLOOD_MEAL, normalizeKey } = require('../utils/importMappings');
@@ -348,7 +348,10 @@ const bulkDeleteMoustiques = async (req, res) => {
   const referenced = await findReferencedSpecimenIds('moustique', matching.map((r) => r.id));
   const deletable  = matching.map((r) => r.id).filter((i) => !referenced.has(i));
 
-  const { count } = await prisma.moustique.deleteMany({ where: { id: { in: deletable } } });
+  const [, , { count }] = await prisma.$transaction([
+    ...effacerHistorique(prisma, 'moustique', deletable),
+    prisma.moustique.deleteMany({ where: { id: { in: deletable } } }),
+  ]);
   const skipped = referenced.size;
   await logAudit({
     req, action: ACTIONS.DELETE, entity: 'Moustique', entityId: null,
