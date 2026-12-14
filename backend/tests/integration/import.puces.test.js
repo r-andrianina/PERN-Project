@@ -119,6 +119,10 @@ describe('Import', () => {
     const r = await poster('', await fichier(JEU));
     expect(r.status).toBe(201);
     expect(r.body.crees).toMatchObject({ hotes: 4, lotsPuces: 2, puces: 8, agents: 1 });
+    // Chaque lot reçoit sa première détermination : l'ordre Siphonaptera.
+    const dets = await prisma.determinationSpecimen.findMany({ where: { specimenType: 'puce' } });
+    expect(dets).toHaveLength(2);
+    expect(dets.every((d) => d.origine === 'import' && d.taxonLibelle)).toBe(true);
 
     const mission = await prisma.mission.findUnique({
       where: { ordreMission: 'INVESTIGATION-HAUTE_MATSIATRA-2026-10' },

@@ -73,6 +73,9 @@ export default function HistoriqueDeterminations({ endpoint, type, taxonomieId, 
                   {d.identifiePar && ` · ${d.identifiePar.nom}`}
                   {d.dateIdentification && ` · ${jour(d.dateIdentification, locale)}`}
                 </p>
+                {d.origine && d.origine !== 'saisie' && (
+                  <p className="text-fg-subtle">{t(`provenance.origines.${d.origine}`)}</p>
+                )}
                 <p className="text-fg-subtle">
                   {t('provenance.saisiLe')} {new Date(d.createdAt).toLocaleDateString(locale)}
                   {d.saisiPar && ` · ${d.saisiPar.prenom} ${d.saisiPar.nom}`}

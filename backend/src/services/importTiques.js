@@ -31,6 +31,7 @@ const { chargerClasseurUtilisateur, premiereFeuille, assertVolumeTraitable } = r
 const { nouveauCollecteur, COL_LIGNE, COL_PROBLEMES } = require('../utils/importLignesACorriger');
 const AppError = require('../utils/AppError');
 const { datePoseDe } = require('../utils/nuitPiege');
+const { premieresDeterminations } = require('../utils/determinations');
 const {
   toDate, projetIdentite, findOrCreateProjet, empreinteFichier,
   decrireImportAnterieur, peutForcerReimport, nouveauJournal, messageErreurBdd,
@@ -929,8 +930,10 @@ async function ecrire(plan, { req, empreinte, force, debut, total }) {
     }));
     for (const lot of parLots(donnees, TAILLE_LOT_INSERT)) {
       try {
-        await tx.tique.createMany({ data: lot });
+        const crees = await tx.tique.createManyAndReturn({ data: lot, select: { id: true, taxonomieId: true } });
+        await premieresDeterminations(tx, 'tique', crees, userId);
       } catch (err) {
+        if (err instanceof AppError) throw err;
         throw new AppError(`Import annulé : ${messageErreurBdd(err, 'insertion tiques')}`, err?.code === 'P2002' ? 409 : 500);
       }
     }

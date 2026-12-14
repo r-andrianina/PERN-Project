@@ -70,6 +70,15 @@ enum MethodeIdentification {
   non_precisee
 }
 
+// D'où vient une détermination (2026-12-10) : saisie à l'écran, import d'un
+// fichier, ou reprise de l'identification déjà en base quand l'historique a
+// été mis en place (spécimens antérieurs au 2026-12-09).
+enum OrigineDetermination {
+  saisie
+  import
+  reprise
+}
+
 enum TypeManipulation {
   // Préparation
   identification_morpho // E — clé dichotomique, parité, gorgement
@@ -1378,6 +1387,7 @@ model DeterminationSpecimen {
   identifieParId     Int?                  @map("identifie_par_id")
   dateIdentification DateTime?             @map("date_identification") @db.Date
   saisiParId         Int?                  @map("saisi_par_id")
+  origine            OrigineDetermination  @default(saisie)
   createdAt          DateTime              @default(now()) @map("created_at")
 
   taxonomie    TaxonomieSpecimen? @relation(fields: [taxonomieId], references: [id], onDelete: SetNull)

@@ -2144,6 +2144,10 @@ export const translations = {
         moleculaire:   'Moléculaire (PCR / séquençage)',
         non_precisee:  'Non précisée',
       },
+      origines: {
+        import:  'Importé depuis un fichier',
+        reprise: 'Identification déjà en base avant l’historique',
+      },
     },
     historiqueDeplacements: {
       titre:          'Historique des déplacements',
@@ -4500,6 +4504,10 @@ export const translations = {
         morphologique: 'Morphological',
         moleculaire:   'Molecular (PCR / sequencing)',
         non_precisee:  'Not specified',
+      },
+      origines: {
+        import:  'Imported from a file',
+        reprise: 'Identification already in the database before history tracking',
       },
     },
     historiqueDeplacements: {
