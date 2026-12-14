@@ -6,17 +6,12 @@
 
 const prisma  = require('../config/prisma');
 const ExcelJS = require('exceljs');
-const fs      = require('fs');
-const { resolveSpecimenTaxonomyIdCached, decomposeTaxon } = require('../utils/taxonomyResolve');
+const { decomposeTaxon } = require('../utils/taxonomyResolve');
 const { chargerEquipes } = require('../utils/missionEquipe');
 const { formatTrancheHoraire } = require('../utils/trancheHoraire');
-const { generateMany } = require('../utils/idTerrain');
-const { fixerDateMethodeImport } = require('../utils/nuitPiege');
-const { countSpecimenRefs, refsReason, findReferencedSpecimenIds, effacerHistorique } = require('../utils/specimenRefs');
+const { refsReason, findReferencedSpecimenIds, effacerHistorique } = require('../utils/specimenRefs');
 const { logAudit, ACTIONS, detailSuppressionGroupee } = require('../utils/audit');
-const { chargerClasseurUtilisateur, premiereFeuille, assertVolumeTraitable } = require('../utils/excelGuards');
-const { BLOOD_MEAL, normalizeKey } = require('../utils/importMappings');
-const { getAccessibleProjetIds, canBypass, projetScopeWhere, assertProjetAccessible } = require('../utils/access');
+const { getAccessibleProjetIds, canBypass, projetScopeWhere } = require('../utils/access');
 const { createSpecimenService }    = require('../services/specimenFactory');
 const { createSpecimenController } = require('./specimenControllerFactory');
 
@@ -75,108 +70,6 @@ const {
   itemKey: 'moustique',
   messages: { created: 'Moustique enregistré', updated: 'Moustique mis à jour', deleted: 'Moustique supprimé' },
 });
-
-// POST /api/v1/moustiques/import   (multipart : file + methodeId)
-// Excel : col1=Genre, col2=Espèce, col3=Nombre, col4=Sexe, col5=Stade,
-//         col6=Parité, col7=StatutSanguin(N/G/Gr/SGr/NC ou Oui/Non), col8=OrganePrélevé,
-//         col9=Contenant, col10=PositionPlaque, col11=DateCollecte, col12=Notes
-const importExcel = async (req, res) => {
-  if (!req.file) return res.status(400).json({ error: 'Aucun fichier fourni' });
-  const { methodeId } = req.body;
-  if (!methodeId) return res.status(400).json({ error: 'methodeId obligatoire' });
-
-  const methode = await prisma.methodeCollecte.findUnique({
-    where: { id: parseInt(methodeId) },
-    include: { localite: { select: { mission: { select: { projetId: true } } } } },
-  });
-  if (!methode) return res.status(404).json({ error: 'Méthode introuvable' });
-  if (req.user && !canBypass(req.user.role)) {
-    const ids = await getAccessibleProjetIds(req.user.id, req.user.role);
-    assertProjetAccessible(methode.localite.mission.projetId, ids);
-  }
-
-  // Mêmes garde-fous que /api/v1/import (signature du contenu, plafond de
-  // décompression, plafond de lignes, parsing encapsulé) : ce second chemin
-  // d'import chargeait le classeur sans le moindre contrôle — un fichier corrompu
-  // ou un binaire renommé y produisait une 500 opaque.
-  const workbook  = await chargerClasseurUtilisateur(req.file.buffer);
-  const worksheet = premiereFeuille(workbook);
-  assertVolumeTraitable(worksheet);
-
-  const results  = { success: 0, errors: [] };
-  const dataRows = [];
-  const taxoCache = new Map(); // évite de re-résoudre le même (genre, espèce) à chaque ligne
-
-  const rows = [];
-  worksheet.eachRow((row, rowNumber) => {
-    if (rowNumber === 1) return;
-    rows.push({ row, rowNumber });
-  });
-
-  for (const { row, rowNumber } of rows) {
-    const genre  = row.getCell(1).value?.toString().trim() || null;
-    const espece = row.getCell(2).value?.toString().trim() || null;
-    if (!genre) {
-      results.errors.push({ ligne: rowNumber, erreur: 'Genre manquant' });
-      continue;
-    }
-    const taxonomieId = await resolveSpecimenTaxonomyIdCached(taxoCache, { type: 'moustique', genre, espece });
-    if (!taxonomieId) {
-      results.errors.push({ ligne: rowNumber, erreur: `Taxonomie "${genre}${espece ? ' '+espece : ''}" introuvable dans le référentiel` });
-      continue;
-    }
-
-    const sexe          = row.getCell(4).value?.toString().trim() || 'inconnu';
-    const stade         = row.getCell(5).value?.toString().trim() || null;
-    const parite        = row.getCell(6).value?.toString().trim() || null;
-    const rawRepasSang  = row.getCell(7).value?.toString().trim() || '';
-    const repasSang     = BLOOD_MEAL[normalizeKey(rawRepasSang)] ?? 'NC';
-    const organePreleve = row.getCell(8).value?.toString().trim() || null;
-    const dateRaw       = row.getCell(9).value;
-    const notes         = row.getCell(10).value?.toString().trim() || null;
-
-    // Une methode = une nuit-piege (2026-09-16) : tous les specimens importes
-    // sur une methode partagent son matin de releve. La colonne date du fichier
-    // n'est plus lue pour dater le specimen — c'est elle qui, en se desynchronisant
-    // de la methode, avait produit des specimens dates d'un an avant leur piege.
-    // Repli sur la colonne uniquement si la methode n'a pas de date de releve.
-    let dateCollecte = methode.dateReleve ?? null;
-    if (!dateCollecte && dateRaw) {
-      const parsed = new Date(dateRaw);
-      if (!isNaN(parsed.getTime())) dateCollecte = parsed;
-    }
-
-    dataRows.push({
-      methodeId:   parseInt(methodeId),
-      // Périmètre d unicité de idTerrain (cf. @@unique([localiteId, idTerrain]))
-      localiteId:  methode.localiteId,
-      taxonomieId,
-      nombre:      parseInt(row.getCell(3).value) || 1,
-      sexe:        ['M', 'F', 'inconnu'].includes(sexe) ? sexe : 'inconnu',
-      stade, parite, repasSang, organePreleve,
-      dateCollecte, notes,
-    });
-  }
-
-  // Méthode encore sans date : le fichier la fixe s'il ne porte qu'une date
-  // (refus sinon) — cf. utils/nuitPiege.js. Avant les identifiants (mois de pose).
-  await fixerDateMethodeImport(prisma, parseInt(methodeId), dataRows);
-
-  if (dataRows.length > 0) {
-    // Génération en série des idTerrain (un par ligne)
-    const idsTerrain = await generateMany(parseInt(methodeId), dataRows.length);
-    dataRows.forEach((d, i) => { d.idTerrain = idsTerrain[i]; });
-    const created = await prisma.moustique.createMany({ data: dataRows });
-    results.success = created.count;
-  }
-  if (req.file.path) try { fs.unlinkSync(req.file.path); } catch {}
-
-  return res.status(201).json({
-    message: `Import terminé — ${results.success} moustique(s)`,
-    success: results.success,
-    errors:  results.errors,
-  });
-};
 
 // GET /api/v1/moustiques/export
 const exportExcel = async (req, res) => {
@@ -374,6 +267,6 @@ const bulkDeleteMoustiques = async (req, res) => {
 
 module.exports = {
   listMoustiques, getMoustique, mouvementsMoustique, determinationsMoustique, createMoustique,
-  updateMoustique, deleteMoustique, importExcel, exportExcel,
+  updateMoustique, deleteMoustique, exportExcel,
   bulkDeleteMoustiques,
 };

@@ -34,33 +34,3 @@ function datesMethode(dateCollecte, nocturne) {
 
 module.exports = { jourUTC, datePoseDe, datesMethode };
 
-/**
- * Import Excel sur UNE méthode (moustiques / tiques / puces) : si la méthode
- * n'a pas encore de date de collecte, le fichier la fixe — à condition de ne
- * porter qu'une seule date. Plusieurs dates = plusieurs nuits = plusieurs
- * méthodes : refusé plutôt que de recréer une méthode « multi-nuits ».
- * Aligne ensuite la date de chaque ligne sur celle de la méthode.
- */
-async function fixerDateMethodeImport(db, methodeId, lignes) {
-  const methode = await db.methodeCollecte.findUnique({
-    where: { id: methodeId },
-    select: { dateReleve: true, typeMethode: { select: { nocturne: true } } },
-  });
-  if (!methode || methode.dateReleve || lignes.length === 0) return;
-
-  const dates = [...new Set(lignes.map((l) => l.dateCollecte && jourUTC(l.dateCollecte)?.toISOString()).filter(Boolean))];
-  if (dates.length > 1) {
-    const AppError = require('./AppError');
-    throw AppError.badRequest(
-      `Ce fichier porte ${dates.length} dates de collecte différentes (${dates.map((d) => d.slice(0, 10)).sort().join(', ')}) `
-      + 'pour une seule méthode. Une méthode correspond à une seule collecte : créez une méthode par date, puis importez chaque date sur la sienne.',
-    );
-  }
-  if (dates.length === 0) return;
-
-  const fixees = datesMethode(dates[0], methode.typeMethode.nocturne);
-  await db.methodeCollecte.update({ where: { id: methodeId }, data: fixees });
-  for (const l of lignes) l.dateCollecte = fixees.dateReleve;
-}
-
-module.exports.fixerDateMethodeImport = fixerDateMethodeImport;
