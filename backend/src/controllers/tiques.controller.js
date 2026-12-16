@@ -71,7 +71,7 @@ const service = createSpecimenService({
 });
 
 const {
-  list: listTiques, getOne: getTique, create: createTique,
+  list: listTiques, getOne: getTique, mouvements: mouvementsTique, create: createTique,
   update: updateTique, remove: deleteTique, removeMany: bulkDeleteTiques,
 } = createSpecimenController(service, {
   entityLabel: 'Tique',
@@ -275,4 +275,4 @@ const exportExcel = async (req, res) => {
   res.end();
 };
 
-module.exports = { listTiques, getTique, createTique, updateTique, deleteTique, bulkDeleteTiques, importExcel, exportExcel };
+module.exports = { listTiques, getTique, mouvementsTique, createTique, updateTique, deleteTique, bulkDeleteTiques, importExcel, exportExcel };

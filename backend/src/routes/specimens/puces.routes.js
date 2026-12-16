@@ -40,6 +40,7 @@ router.use(checkSpecimenAccess('puce'));
 router.get('/export', requirePermission('donnees.exporter'), asyncHandler(ctrl.exportExcel));
 router.get('/',       asyncHandler(ctrl.listPuces));
 router.get('/:id',    asyncHandler(ctrl.getPuce));
+router.get('/:id/mouvements', asyncHandler(ctrl.mouvementsPuce));
 
 router.post('/',   requirePermission('specimens.saisir'), validate(schema.createPuce), asyncHandler(ctrl.createPuce));
 router.put('/:id', requirePermission('specimens.saisir'), validate(schema.updatePuce), asyncHandler(ctrl.updatePuce));

@@ -19,6 +19,7 @@ import { taxoLabel as _taxoLabel } from '../../utils/taxoLabel';
 import { useT, interpolate } from '../../lib/i18n';
 import { Field, SidebarRow, SidebarSection, EditSelect } from '../../components/SpecimenDetailParts';
 import AnalysesLabo from '../../components/AnalysesLabo';
+import HistoriqueDeplacements from '../../components/HistoriqueDeplacements';
 
 const SEXE_TONE  = { M: 'info', F: 'danger', inconnu: 'default' };
 const taxoLabel  = (tx) => tx ? _taxoLabel(tx) : '—';
@@ -350,6 +351,7 @@ export default function PhlebotomeDetail() {
           </Card>
 
 
+          <HistoriqueDeplacements endpoint={`/phlebotomes/${id}`} cle={`${p.container?.id ?? ''}-${p.position ?? ''}`} />
         </aside>
       </div>
     </div>

@@ -63,7 +63,12 @@ function createSpecimenController(service, config) {
     return res.json({ deleted, skipped, message });
   };
 
-  return { list, getOne, create, update, remove, removeMany };
+  // GET /<type>/:id/mouvements — journal des déplacements entre containers.
+  const mouvements = async (req, res) => {
+    res.json({ mouvements: await service.mouvements(parseInt(req.params.id), req.user) });
+  };
+
+  return { list, getOne, create, update, remove, removeMany, mouvements };
 }
 
 module.exports = { createSpecimenController };

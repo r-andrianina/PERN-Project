@@ -54,7 +54,7 @@ const service = createSpecimenService({
 });
 
 const {
-  list: listCulicoides, getOne: getCulicoide, create: createCulicoide,
+  list: listCulicoides, getOne: getCulicoide, mouvements: mouvementsCulicoide, create: createCulicoide,
   update: updateCulicoide, remove: deleteCulicoide, removeMany: bulkDeleteCulicoides,
 } = createSpecimenController(service, {
   entityLabel: 'Culicoide',
@@ -149,6 +149,6 @@ const exportExcel = async (req, res) => {
 };
 
 module.exports = {
-  listCulicoides, getCulicoide, createCulicoide, updateCulicoide,
+  listCulicoides, getCulicoide, mouvementsCulicoide, createCulicoide, updateCulicoide,
   deleteCulicoide, bulkDeleteCulicoides, exportExcel,
 };

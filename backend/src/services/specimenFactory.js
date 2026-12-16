@@ -324,7 +324,33 @@ function createSpecimenService(config) {
       }
     }
 
-    const item = await db().update({ where: { id }, data, include: includeBase });
+    // Journal des déplacements (2026-12-09) : écrit dans la même transaction
+    // que la mise à jour, pour ne jamais avoir l'un sans l'autre.
+    const apresContainer = data.containerId !== undefined ? data.containerId : before.containerId;
+    const apresPosition  = data.position    !== undefined ? (data.position || null) : before.position;
+    const deplace = (apresContainer ?? null) !== (before.containerId ?? null)
+      || (apresPosition ?? null) !== (before.position ?? null);
+    if (!deplace) {
+      const item = await db().update({ where: { id }, data, include: includeBase });
+      return { before, item };
+    }
+    const ids = [before.containerId, apresContainer].filter(Boolean);
+    const codes = new Map((await prisma.container.findMany({
+      where: { id: { in: ids } }, select: { id: true, code: true },
+    })).map((c) => [c.id, c.code]));
+    const [item] = await prisma.$transaction([
+      db().update({ where: { id }, data, include: includeBase }),
+      prisma.mouvementSpecimen.create({ data: {
+        specimenType: refsKey, specimenId: id,
+        ancienContainerId: before.containerId ?? null,
+        ancienContainerCode: codes.get(before.containerId) ?? null,
+        anciennePosition: before.position ?? null,
+        nouveauContainerId: apresContainer ?? null,
+        nouveauContainerCode: codes.get(apresContainer) ?? null,
+        nouvellePosition: apresPosition ?? null,
+        userId: user?.id ?? null,
+      } }),
+    ]);
     return { before, item };
   };
 
@@ -374,7 +400,18 @@ function createSpecimenService(config) {
     return { deleted: count, skipped: references.size, criteria: where, supprimes: supprimables };
   };
 
-  return { list, getById, create, update, remove, removeMany, pickAuditFields };
+  // Historique des déplacements, du plus récent au plus ancien. getById
+  // applique le cloisonnement projet.
+  const mouvements = async (id, user) => {
+    await getById(id, user);
+    return prisma.mouvementSpecimen.findMany({
+      where: { specimenType: refsKey, specimenId: id },
+      orderBy: { createdAt: 'desc' },
+      include: { user: { select: { id: true, nom: true, prenom: true } } },
+    });
+  };
+
+  return { list, getById, create, update, remove, removeMany, pickAuditFields, mouvements };
 }
 
 module.exports = { createSpecimenService };
