@@ -138,6 +138,12 @@ describe('Import', () => {
     expect(r.body.crees.hotes).toBe(4);
     expect(r.body.fichierACorriger).toBeNull();
 
+    // Première identification de chaque tique importée (2026-12-10).
+    const dets = await prisma.determinationSpecimen.findMany({ where: { specimenType: 'tique' } });
+    expect(dets).toHaveLength((await prisma.tique.findMany({ select: { taxonomieId: true } })).filter((x) => x.taxonomieId).length);
+    expect(dets.length).toBeGreaterThan(0);
+    expect(dets.every((d) => d.origine === 'import' && d.saisiParId && d.taxonLibelle)).toBe(true);
+
     const missions = await prisma.mission.findMany({ orderBy: { dateDebut: 'asc' }, select: { ordreMission: true, dateDebut: true, dateFin: true } });
     expect(missions.map((m) => m.ordreMission)).toEqual(['AFRICAM-MENABE-2024-09', 'AFRICAM-MENABE-2025-05']);
     expect(missions[0].dateDebut.toISOString().slice(0, 10)).toBe('2024-09-20');

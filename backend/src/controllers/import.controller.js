@@ -36,6 +36,7 @@ const {
 } = require('../utils/importLignesACorriger');
 const AppError = require('../utils/AppError');
 const { datePoseDe } = require('../utils/nuitPiege');
+const { premieresDeterminations } = require('../utils/determinations');
 const { peut } = require('../config/rbac');
 
 // ── Bornes d'exécution ───────────────────────────────────────────
@@ -957,14 +958,18 @@ const importMoustiques = async (req, res) => {
       const viderLot = async () => {
         while (enAttente.length) {
           const lot = enAttente.splice(0, TAILLE_LOT_INSERT);
-          const { count } = await tx.moustique.createMany({
+          // createManyAndReturn : les identifiants servent à écrire la
+          // première détermination de chaque spécimen (2026-12-10).
+          const crees = await tx.moustique.createManyAndReturn({
             data: lot,
+            select: { id: true, taxonomieId: true },
             // Filet : les doublons sont déjà écartés en mémoire avant d'arriver
             // ici (idTerrainsParLocalite + positionsCache). `skipDuplicates` évite
             // qu'un import CONCURRENT ayant écrit les mêmes identifiants ne
             // fasse échouer la requête sur un P2002 brut.
             skipDuplicates: true,
           });
+          const count = crees.length;
           if (count !== lot.length) {
             // Un écart signifie qu'un autre import a écrit les mêmes
             // identifiants pendant le traitement. Plutôt que de perdre
@@ -977,6 +982,7 @@ const importMoustiques = async (req, res) => {
               + 'Aucune donnée n\'a été enregistrée : relancez l\'import.',
             );
           }
+          await premieresDeterminations(tx, 'moustique', crees, userId);
         }
       };
 

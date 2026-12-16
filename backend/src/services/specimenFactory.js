@@ -498,14 +498,21 @@ function createSpecimenService(config) {
   // Historique des déterminations, de la plus récente à la plus ancienne.
   const determinations = async (id, user) => {
     await getById(id, user);
-    return prisma.determinationSpecimen.findMany({
+    const lignes = await prisma.determinationSpecimen.findMany({
       where: { specimenType: refsKey, specimenId: id },
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       include: {
         identifiePar: { select: { id: true, nom: true } },
         saisiPar:     { select: { id: true, nom: true, prenom: true } },
+        taxonomie:    TAXONOMIE_INCLUDE,
       },
     });
+    // Lignes « reprise » (migration 20261210120000) : libellé non figé en
+    // base, recalculé depuis le taxon. Le taxon complet n'est pas renvoyé.
+    return lignes.map(({ taxonomie, ...d }) => ({
+      ...d,
+      taxonLibelle: d.taxonLibelle ?? (taxonomie ? (libelleTaxonomie(taxonomie) ?? taxonomie.nom) : null),
+    }));
   };
 
   return { list, getById, create, update, remove, removeMany, pickAuditFields, mouvements, determinations };
