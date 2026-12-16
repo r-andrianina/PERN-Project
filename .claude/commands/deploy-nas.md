@@ -115,6 +115,15 @@ ssh -i "$KEY" "$NAS" \
 #                              de méthode sur la date de collecte des
 #                              spécimens. Sans lui, le code neuf affiche
 #                              toutes les dates un jour trop tard.
+#                              (Déjà appliqué en production.)
+#
+#      complexes-especes.js    une fois, au déploiement de la migration
+#                              20261204090000_niveau_complexe. Crée les
+#                              complexes An. gambiae et An. funestus, y range
+#                              leurs espèces et rattache au complexe (« s.l. »)
+#                              les fiches enregistrées sur l'espèce nominale.
+#                              Liste des membres à faire valider par les
+#                              taxonomistes AVANT le --apply.
 #
 #    À ne lancer qu'APRÈS une sauvegarde fraîche (cf. § Commandes utiles).
 ssh -i "$KEY" "$NAS" \

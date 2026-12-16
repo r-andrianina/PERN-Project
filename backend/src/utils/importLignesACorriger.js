@@ -44,6 +44,7 @@ const CHAMPS_PAR_CODE = {
   MISSION_MANQUANTE:        ['ordreMission'],
   TAXONOMIE_INTROUVABLE:    ['nomScientifique', 'genre', 'espece'],
   TAXO_NIVEAU_GENRE:        ['nomScientifique', 'genre', 'espece'],
+  TAXO_COMPLEXE_INCONNU:    ['nomScientifique', 'genre', 'espece'],
   TAXO_SOURCES_DIVERGENTES: ['nomScientifique', 'genre'],
   VALEUR_TRONQUEE:          ['idTerrain'],
   ACCES_REFUSE:             ['projet'],

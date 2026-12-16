@@ -10,7 +10,7 @@
 
 const { z } = require('zod');
 
-const NIVEAUX = ['ordre', 'famille', 'sous_famille', 'genre', 'sous_genre', 'espece', 'sous_espece'];
+const NIVEAUX = ['ordre', 'famille', 'sous_famille', 'genre', 'sous_genre', 'complexe', 'espece', 'sous_espece'];
 const TYPES   = ['moustique', 'tique', 'puce', 'autre'];
 
 // parentId / annee arrivent souvent en chaîne vide depuis un formulaire :

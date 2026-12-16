@@ -1,5 +1,5 @@
 // Vue arbre + CRUD pour la taxonomie des spécimens.
-// Hiérarchie : ordre → famille → sous_famille → genre → sous_genre → espece → sous_espece
+// Hiérarchie : ordre → famille → sous_famille → genre → sous_genre → [complexe] → espece → sous_espece
 
 import { useEffect, useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -23,6 +23,7 @@ const getNiveaux = (t) => [
   { value: 'sous_famille', label: t('taxonomieHotesPage.niveauSousFamille') },
   { value: 'genre',        label: t('taxonomieHotesPage.niveauGenre') },
   { value: 'sous_genre',   label: t('taxonomieHotesPage.niveauSousGenre') },
+  { value: 'complexe',     label: t('taxonomieSpecimensPage.niveauComplexe') },
   { value: 'espece',       label: t('taxonomieHotesPage.niveauEspece') },
   { value: 'sous_espece',  label: t('taxonomieHotesPage.niveauSousEspece') },
 ];
@@ -33,19 +34,26 @@ const getNiveauDesc = (t) => ({
   sous_famille: t('taxonomieSpecimensPage.niveauDescSousFamille'),
   genre:        t('taxonomieSpecimensPage.niveauDescGenre'),
   sous_genre:   t('taxonomieSpecimensPage.niveauDescSousGenre'),
+  complexe:     t('taxonomieSpecimensPage.niveauDescComplexe'),
   espece:       t('taxonomieSpecimensPage.niveauDescEspece'),
   sous_espece:  t('taxonomieSpecimensPage.niveauDescSousEspece'),
 });
 
+// Le premier enfant est celui que propose « Ajouter un enfant » : l'espèce
+// reste le cas courant sous un sous-genre, le complexe est l'exception.
 const NIVEAU_ENFANT = {
   ordre:        ['famille'],
   famille:      ['sous_famille', 'genre'],
   sous_famille: ['genre'],
-  genre:        ['sous_genre', 'espece'],
-  sous_genre:   ['espece'],
+  genre:        ['sous_genre', 'espece', 'complexe'],
+  sous_genre:   ['espece', 'complexe'],
+  complexe:     ['espece'],
   espece:       ['sous_espece'],
   sous_espece:  [],
 };
+
+/** Nom affiché d'un nœud : un complexe porte toujours « s.l. ». */
+const nomAffiche = (n) => (n.niveau === 'complexe' ? `${n.nom} s.l.` : n.nom);
 
 // `autre` couvre tout ce que le dictionnaire connaît hors des trois tables
 // dédiées — Culicoides, phlébotomes, simulies, tabanidés… C'est le type que
@@ -65,7 +73,7 @@ const TYPE_COLOR = {
   autre:     'bg-specimen-autre/10 text-specimen-autre border-indigo-100',
 };
 
-const ITALIC_LEVELS = ['genre', 'sous_genre', 'espece', 'sous_espece'];
+const ITALIC_LEVELS = ['genre', 'sous_genre', 'complexe', 'espece', 'sous_espece'];
 const VIEW_STORAGE_KEY = 'taxonomieSpecimens.view';
 
 // Aplatit l'arbre en lignes pour la vue tableau — chaque ligne garde sa
@@ -76,7 +84,7 @@ function flattenTree(nodes, ancestors = []) {
     const { enfants, ...rest } = n;
     rows.push({
       ...rest,
-      lignee: ancestors.map((a) => a.nom).join(' › '),
+      lignee: ancestors.map(nomAffiche).join(' › '),
       synonymesNoms: (rest.synonymes || []).map((s) => s.nom.toLowerCase()).join(' '),
     });
     if (enfants?.length) rows.push(...flattenTree(enfants, [...ancestors, n]));
@@ -167,8 +175,8 @@ function TreeNode({ node, depth = 0, onAddChild, onEdit, onToggle, onDelete, can
           {niveauLabel[node.niveau]}
         </span>
 
-        <span className={`text-sm text-fg font-medium ${node.niveau === 'genre' || node.niveau === 'espece' ? 'italic' : ''}`}>
-          {node.nom}
+        <span className={`text-sm text-fg font-medium ${ITALIC_LEVELS.includes(node.niveau) ? 'italic' : ''}`}>
+          {nomAffiche(node)}
         </span>
 
         {node.auteur && (
@@ -279,6 +287,24 @@ export default function TaxonomieSpecimensPage() {
   const NIVEAU_RANK = useMemo(() => Object.fromEntries(niveaux.map((n, i) => [n.value, i])), [niveaux]);
   const flatRows = useMemo(() => flattenTree(tree), [tree]);
 
+  // Rangement d'une espèce dans un complexe (ou hors de lui). Le complexe
+  // est créé à côté de ses espèces, sous le même genre ou sous-genre ; on
+  // propose donc les complexes de ce « socle », plus le socle lui-même pour
+  // sortir l'espèce du complexe.
+  const choixComplexe = useMemo(() => {
+    if (!editing?.id || editing.niveau !== 'espece') return null;
+    const byId = new Map(flatRows.map((r) => [r.id, r]));
+    const parent = byId.get(editing.parentId);
+    const socle  = parent?.niveau === 'complexe' ? byId.get(parent.parentId) : parent;
+    if (!socle) return null;
+    const complexes = flatRows.filter((r) => r.niveau === 'complexe' && r.parentId === socle.id);
+    if (!complexes.length) return null;
+    return [
+      { value: socle.id, label: t('taxonomieSpecimensPage.horsComplexe') },
+      ...complexes.map((c) => ({ value: c.id, label: nomAffiche(c) })),
+    ];
+  }, [editing, flatRows, t]);
+
   const filteredRows = useMemo(() => {
     let rows = flatRows;
     if (filterNiveau)              rows = rows.filter((r) => r.niveau === filterNiveau);
@@ -387,7 +413,7 @@ export default function TaxonomieSpecimensPage() {
       render: (row) => (
         <div className={!row.actif ? 'opacity-50' : ''}>
           <div className="flex items-center gap-1.5 flex-wrap">
-            <span className={`text-sm font-medium text-fg ${ITALIC_LEVELS.includes(row.niveau) ? 'italic' : ''}`}>{row.nom}</span>
+            <span className={`text-sm font-medium text-fg ${ITALIC_LEVELS.includes(row.niveau) ? 'italic' : ''}`}>{nomAffiche(row)}</span>
             {row.auteur && <span className="text-xs text-fg-subtle">{row.auteur}{row.annee ? `, ${row.annee}` : ''}</span>}
           </div>
           {row.lignee && <div className="text-xs text-fg-subtle mt-0.5 truncate max-w-xs">{row.lignee}</div>}
@@ -637,6 +663,15 @@ export default function TaxonomieSpecimensPage() {
                     disabled={!!editing.id && editing.niveau !== 'ordre'}
                   />
                 </div>
+                {choixComplexe && (
+                  <FormField
+                    label={t('taxonomieSpecimensPage.complexeLabel')} name="complexe" type="select"
+                    value={editing.parentId ?? ''}
+                    onChange={(e) => setEditing({ ...editing, parentId: Number(e.target.value) })}
+                    options={choixComplexe}
+                    hint={t('taxonomieSpecimensPage.complexeHint')}
+                  />
+                )}
               </div>
 
               {/* Section Nom scientifique */}
@@ -647,14 +682,14 @@ export default function TaxonomieSpecimensPage() {
                   value={editing.nom}
                   onChange={(e) => setEditing({ ...editing, nom: e.target.value })}
                   placeholder={editing.niveau === 'genre' ? t('taxonomieSpecimensPage.exGenre') : editing.niveau === 'espece' ? t('taxonomieSpecimensPage.exEspece') : t('taxonomieSpecimensPage.exDefault')}
-                  hint={['genre', 'sous_genre', 'espece', 'sous_espece'].includes(editing.niveau) ? t('taxonomieSpecimensPage.hintItalicDisplay') : undefined}
+                  hint={ITALIC_LEVELS.includes(editing.niveau) ? t('taxonomieSpecimensPage.hintItalicDisplay') : undefined}
                 />
 
                 {/* Preview */}
                 {editing.nom && (
                   <div className="px-3 py-2 bg-surface-2 border border-border rounded-xl text-xs text-fg-muted">
                     <span className="text-2xs uppercase tracking-wide text-fg-subtle mr-2">{niveauLabel[editing.niveau]}</span>
-                    <span className={['genre', 'sous_genre', 'espece', 'sous_espece'].includes(editing.niveau) ? 'italic font-semibold text-fg' : 'font-semibold text-fg'}>
+                    <span className={ITALIC_LEVELS.includes(editing.niveau) ? 'italic font-semibold text-fg' : 'font-semibold text-fg'}>
                       {editing.nom}
                     </span>
                     {editing.auteur && <span className="text-fg-subtle ml-1.5">{editing.auteur}{editing.annee ? `, ${editing.annee}` : ''}</span>}

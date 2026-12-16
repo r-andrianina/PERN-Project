@@ -37,9 +37,8 @@ const includeBase = {
       },
     },
   },
-  taxonomie: {
-    include: { parent: { include: { parent: true } } },
-  },
+  // Jusqu'au genre même via un complexe et un sous-genre (cf. TAXONOMIE_INCLUDE).
+  taxonomie: { include: { parent: { include: { parent: { include: { parent: { include: { parent: true } } } } } } } },
   solution:  { select: { id: true, nom: true, temperature: true } },
   container: { select: { id: true, code: true, type: true } },
 };
@@ -213,7 +212,7 @@ const exportExcel = async (req, res) => {
           },
         },
       },
-      taxonomie:    { include: { parent: { include: { parent: { include: { parent: true } } } } } },
+      taxonomie:    { include: { parent: { include: { parent: { include: { parent: { include: { parent: true } } } } } } } },
       solution:  { select: { nom: true } },
       container: { select: { code: true } },
     },
