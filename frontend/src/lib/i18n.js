@@ -2277,6 +2277,7 @@ export const translations = {
     },
     // Phrases des notifications (utils/notifications.js).
     notifTexte: {
+      suppressionGroupee: '{auteur} a supprimé {n} enregistrement(s) en une fois ({type})',
       unUtilisateur: 'Un utilisateur',
       phrase:        '{auteur} {verbe} {cible}{detail}',
       cibleNommee:   '{entite} « {nom} »',
@@ -4600,6 +4601,7 @@ export const translations = {
       stade: { E: 'Egg', L: 'Larva', N: 'Nymph', A: 'Adult' },
     },
     notifTexte: {
+      suppressionGroupee: '{auteur} deleted {n} record(s) at once ({type})',
       unUtilisateur: 'A user',
       phrase:        '{auteur} {verbe} {cible}{detail}',
       cibleNommee:   '{entite} “{nom}”',

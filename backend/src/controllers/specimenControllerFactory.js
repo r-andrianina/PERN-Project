@@ -5,7 +5,7 @@
 // réponse JSON (clés "moustiques"/"moustique", "specimens"/"specimen"...)
 // sont préservées à l'identique pour ne rien casser côté frontend.
 
-const { logAudit, ACTIONS } = require('../utils/audit');
+const { logAudit, ACTIONS, detailSuppressionGroupee } = require('../utils/audit');
 
 /**
  * @param {object} service   renvoyé par createSpecimenService(config)
@@ -54,10 +54,10 @@ function createSpecimenController(service, config) {
 
   // DELETE /<type>/bulk — { ids } ou { filters } (cf. service.removeMany).
   const removeMany = async (req, res) => {
-    const { deleted, skipped, criteria } = await service.removeMany(req.body, req.user);
+    const { deleted, skipped, criteria, supprimes } = await service.removeMany(req.body, req.user);
     await logAudit({
       req, action: ACTIONS.DELETE, entity: entityLabel, entityId: null,
-      oldValues: { bulkDelete: true, deleted, skipped, criteria: JSON.stringify(criteria) },
+      oldValues: detailSuppressionGroupee({ deleted, skipped, criteria, supprimes }),
     });
     const message = messages.bulkDeleted ? messages.bulkDeleted(deleted, skipped) : `${deleted} supprimé(s)`;
     return res.json({ deleted, skipped, message });

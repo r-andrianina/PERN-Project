@@ -75,6 +75,11 @@ export function formatNotificationText(item) {
     });
   }
 
+  // Suppression groupée : un lot, pas une ligne (entityId vide).
+  if (old.bulkDelete) {
+    return tr('suppressionGroupee', { auteur, n: old.deleted ?? 0, type: item.entity });
+  }
+
   if (GPS_ENTITIES.has(item.entity) && item.action === 'UPDATE') {
     const gpsDetail = describeGpsChange(old, neu);
     if (gpsDetail) {
