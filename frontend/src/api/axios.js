@@ -1,26 +1,22 @@
 // frontend/src/api/axios.js
-// Instance Axios centralisée avec gestion automatique du token JWT
+// Instance Axios centralisée. La session voyage dans un cookie HttpOnly
+// (2026-12-10) : le navigateur l'envoie seul, aucun script ne le lit.
 
 import axios from 'axios';
 import { toast } from '../lib/toast';
 import useConnectionStore from '../store/connectionStore';
-import { urlDeConnexion } from '../lib/session';
+import { urlDeConnexion, CLES_SESSION } from '../lib/session';
 import { tCourant } from '../lib/i18n';
 
+// withCredentials : envoie le cookie de session (en dev, 5173 → 3000 est
+// une autre origine). X-SM-Client : exigé par le serveur sur toute écriture
+// authentifiée par cookie — un formulaire d'un autre site ne peut pas
+// l'ajouter (protection CSRF, cf. backend/src/utils/sessionCookie.js).
 const api = axios.create({
   baseURL: import.meta.env.VITE_API_URL ?? 'http://localhost:3000/api/v1',
-  headers: { 'Content-Type': 'application/json' },
+  withCredentials: true,
+  headers: { 'Content-Type': 'application/json', 'X-SM-Client': '1' },
 });
-
-// Intercepteur requête — ajoute le token JWT automatiquement
-api.interceptors.request.use(
-  (config) => {
-    const token = localStorage.getItem('token');
-    if (token) config.headers.Authorization = `Bearer ${token}`;
-    return config;
-  },
-  (error) => Promise.reject(error)
-);
 
 // Garde : évite d'empiler redirections + toasts quand plusieurs requêtes
 // échouent en 401 simultanément (F3).
@@ -50,16 +46,16 @@ api.interceptors.response.use(
       // spammerait un message par requête en échec au lieu d'un état global).
       useConnectionStore.getState().setDown();
     } else if (status === 401) {
-      // Un 401 ne signifie "session expirée" QUE si la requête portait un
-      // token (donc était censée être authentifiée). Sans token — ex: un
-      // /auth/login avec identifiants invalides — c'est un rejet normal,
-      // pas une session qui expire ; on laisse l'appelant (ex: authStore)
-      // afficher son propre message métier au lieu de le masquer ici.
-      const hadToken = !!error.config?.headers?.Authorization;
-      if (hadToken && !isRedirecting401) {
+      // Un 401 ne signifie "session expirée" QUE si une session était
+      // ouverte. Sans session — ex: un /auth/login avec identifiants
+      // invalides — c'est un rejet normal, pas une session qui expire ; on
+      // laisse l'appelant (ex: authStore) afficher son propre message métier
+      // au lieu de le masquer ici.
+      const avaitSession = !!localStorage.getItem(CLES_SESSION.expiration);
+      if (avaitSession && !isRedirecting401) {
         isRedirecting401 = true;
-        localStorage.removeItem('token');
-        localStorage.removeItem('user');
+        localStorage.removeItem(CLES_SESSION.user);
+        localStorage.removeItem(CLES_SESSION.expiration);
         toast.warning(tCourant('erreursGlobales.sessionExpiree'));
         // La page courante voyage dans l'URL : après reconnexion,
         // l'utilisateur revient là où il travaillait.

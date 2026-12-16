@@ -8,7 +8,7 @@
 // · POST /auth/refresh prolonge une session valide et refuse un compte coupé.
 
 const bcrypt = require('bcryptjs');
-const { resetBase, seedReferentiel, connecter, MDP_TEST, prisma, app, request } = require('./helpers');
+const { resetBase, seedReferentiel, connecter, jetonDuCookie, MDP_TEST, prisma, app, request } = require('./helpers');
 
 beforeEach(async () => {
   await resetBase();
@@ -49,7 +49,7 @@ describe('Compte en attente de validation', () => {
     const r = await tenter('attente2@test.local', MDP_TEST);
     expect(r.status).toBe(403);
     expect(r.body.error).toMatch(/attente de validation/);
-    expect(r.body.token).toBeUndefined();
+    expect(jetonDuCookie(r)).toBeNull();
   });
 });
 
@@ -68,7 +68,7 @@ describe('Quota d\'échecs de connexion', () => {
     // …mais le collègue, depuis la même adresse IP, se connecte.
     const r = await tenter('collegue@test.local', MDP_TEST);
     expect(r.status).toBe(200);
-    expect(r.body.token).toBeTruthy();
+    expect(jetonDuCookie(r)).toBeTruthy();
   });
 });
 
@@ -84,12 +84,13 @@ describe('POST /auth/refresh', () => {
     const r = await prolonger(jeton);
 
     expect(r.status).toBe(200);
-    expect(r.body.token).toBeTruthy();
+    expect(r.body.token).toBeUndefined();
+    expect(r.body.expiresAt).toBeGreaterThan(Date.now());
     expect(r.body.user).toMatchObject({ email: 'admin@test.local', role: 'admin' });
     expect(r.body.user.passwordHash).toBeUndefined();
 
     const moi = await request(app).get('/api/v1/auth/me')
-      .set('Authorization', `Bearer ${r.body.token}`);
+      .set('Authorization', `Bearer ${jetonDuCookie(r)}`);
     expect(moi.status).toBe(200);
   });
 

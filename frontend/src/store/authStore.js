@@ -1,29 +1,54 @@
 // frontend/src/store/authStore.js
 // État global d'authentification avec Zustand
+//
+// Depuis le 2026-12-10, le jeton de connexion vit dans un cookie HttpOnly
+// posé par le serveur : aucun script de la page ne peut le lire, donc un
+// script injecté ne peut plus l'emporter. L'écran ne garde que le profil et
+// l'heure d'expiration de la session (`expiresAt`, en millisecondes), qui
+// servent à savoir si l'on est connecté et quand prévenir avant la fin.
 
 import { create } from 'zustand';
 import api from '../api/axios';
 import { t } from '../lib/i18n';
 import useLangStore from './languageStore';
-import { jetonExpire } from '../lib/session';
+import { CLES_SESSION, lireExpiration, sessionExpiree } from '../lib/session';
 
-// Un jeton déjà expiré à l'ouverture de l'application est oublié tout de
-// suite : sans cela, la page s'affichait vide, la première requête revenait
-// en 401, et l'utilisateur voyait « Session expirée » puis un rechargement.
-const jetonInitial = (() => {
-  const jeton = localStorage.getItem('token');
-  if (jeton && jetonExpire(jeton)) {
-    localStorage.removeItem('token');
-    localStorage.removeItem('user');
-    return null;
+const enregistrer = (user, expiresAt) => {
+  localStorage.setItem(CLES_SESSION.user, JSON.stringify(user));
+  localStorage.setItem(CLES_SESSION.expiration, String(expiresAt));
+};
+
+const oublier = () => {
+  localStorage.removeItem(CLES_SESSION.user);
+  localStorage.removeItem(CLES_SESSION.expiration);
+};
+
+// Session retrouvée à l'ouverture de l'application. Une session déjà expirée
+// est oubliée tout de suite : sans cela, la page s'affichait vide, la
+// première requête revenait en 401, et l'utilisateur voyait « Session
+// expirée » puis un rechargement.
+const sessionInitiale = (() => {
+  // Ancien stockage (jeton en clair, avant le 2026-12-10) : on l'efface. Le
+  // serveur n'a pas posé de cookie pour cette session, il faut se reconnecter.
+  localStorage.removeItem('token');
+
+  const expiresAt = lireExpiration(localStorage.getItem(CLES_SESSION.expiration));
+  if (sessionExpiree(expiresAt)) {
+    oublier();
+    return { user: null, expiresAt: null };
   }
-  return jeton;
+  try {
+    const user = JSON.parse(localStorage.getItem(CLES_SESSION.user));
+    return user ? { user, expiresAt } : { user: null, expiresAt: null };
+  } catch {
+    oublier();
+    return { user: null, expiresAt: null };
+  }
 })();
 
 const useAuthStore = create((set) => ({
-  // État initial — récupéré depuis localStorage si déjà connecté
-  user:  jetonInitial ? (JSON.parse(localStorage.getItem('user')) || null) : null,
-  token: jetonInitial,
+  user:      sessionInitiale.user,
+  expiresAt: sessionInitiale.expiresAt,
   isLoading: false,
   error: null,
   isNetworkError: false,
@@ -35,14 +60,11 @@ const useAuthStore = create((set) => ({
     set({ isLoading: true, error: null, isNetworkError: false });
     try {
       const res = await api.post('/auth/login', { email, password });
-      const { token, user } = res.data;
-
-      // Persister dans localStorage
-      localStorage.setItem('token', token);
-      localStorage.setItem('user', JSON.stringify(user));
+      const { user, expiresAt } = res.data;
 
       // user contient déjà specimensAutorises depuis la réponse login
-      set({ token, user, isLoading: false, error: null, isNetworkError: false });
+      enregistrer(user, expiresAt);
+      set({ user, expiresAt, isLoading: false, error: null, isNetworkError: false });
       return { success: true };
 
     } catch (err) {
@@ -58,22 +80,23 @@ const useAuthStore = create((set) => ({
 
   // =============================================================
   //  OUVRIR SESSION
-  //  Après un mot de passe choisi via un lien : le serveur renvoie déjà un
-  //  jeton, inutile de redemander le mot de passe qu'on vient de saisir.
+  //  Après un mot de passe choisi via un lien : le serveur a déjà posé le
+  //  cookie, inutile de redemander le mot de passe qu'on vient de saisir.
   // =============================================================
-  ouvrirSession: (token, user) => {
-    localStorage.setItem('token', token);
-    localStorage.setItem('user', JSON.stringify(user));
-    set({ token, user, isLoading: false, error: null, isNetworkError: false });
+  ouvrirSession: (user, expiresAt) => {
+    enregistrer(user, expiresAt);
+    set({ user, expiresAt, isLoading: false, error: null, isNetworkError: false });
   },
 
   // =============================================================
   //  LOGOUT
+  //  Le cookie étant HttpOnly, seul le serveur peut l'effacer. Une panne
+  //  réseau ne doit pas empêcher de quitter l'écran : on n'attend pas.
   // =============================================================
   logout: () => {
-    localStorage.removeItem('token');
-    localStorage.removeItem('user');
-    set({ user: null, token: null, error: null });
+    api.post('/auth/logout').catch(() => {});
+    oublier();
+    set({ user: null, expiresAt: null, error: null });
   },
 
   // =============================================================
@@ -84,18 +107,18 @@ const useAuthStore = create((set) => ({
   updateUser: (patch) =>
     set((state) => {
       const updated = { ...state.user, ...patch };
-      localStorage.setItem('user', JSON.stringify(updated));
+      localStorage.setItem(CLES_SESSION.user, JSON.stringify(updated));
       return { user: updated };
     }),
 
   // =============================================================
-  //  SET TOKEN
-  //  Remplace le JWT courant (ex: token ré-émis après changement de
-  //  mot de passe) sans forcer une reconnexion.
+  //  SET EXPIRATION
+  //  Session prolongée ou jeton ré-émis après changement de mot de passe :
+  //  le serveur a remplacé le cookie, on note la nouvelle échéance.
   // =============================================================
-  setToken: (token) => {
-    localStorage.setItem('token', token);
-    set({ token });
+  setExpiration: (expiresAt) => {
+    localStorage.setItem(CLES_SESSION.expiration, String(expiresAt));
+    set({ expiresAt });
   },
 
   // =============================================================

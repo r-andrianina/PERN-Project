@@ -10,7 +10,7 @@ import useAuthStore from '../store/authStore';
 
 export default function ChangePasswordModal({ onClose }) {
   const t = useT();
-  const setToken = useAuthStore((s) => s.setToken);
+  const setExpiration = useAuthStore((s) => s.setExpiration);
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword,     setNewPassword]     = useState('');
   const [showCurrent,     setShowCurrent]     = useState(false);
@@ -23,9 +23,9 @@ export default function ChangePasswordModal({ onClose }) {
     e.preventDefault(); setError(null); setLoading(true);
     try {
       const res = await api.patch('/auth/me/password', { currentPassword, newPassword });
-      // Le backend révoque les anciens JWT (dont celui-ci) et en ré-émet un
-      // frais : on le stocke pour rester connecté au lieu d'être déconnecté.
-      if (res.data?.token) setToken(res.data.token);
+      // Le backend révoque les anciens JWT (dont celui-ci) et pose un cookie
+      // frais : on note sa nouvelle échéance pour rester connecté.
+      if (res.data?.expiresAt) setExpiration(res.data.expiresAt);
       setDone(true);
     } catch (err) {
       setError(err.response?.data?.error || t('common.error'));

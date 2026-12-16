@@ -25,6 +25,7 @@ const sseManager = require('../utils/sseManager');
 const AppError   = require('../utils/AppError');
 const { logAudit, ACTIONS } = require('../utils/audit');
 const { invalidateUserStatus } = require('../middlewares/auth.middleware');
+const { ouvrirSession } = require('../utils/sessionCookie');
 
 const MOTIFS = {
   reinitialisation: { dureeMs: 24 * 60 * 60 * 1000 },
@@ -179,11 +180,10 @@ const verifierLien = async (req, res) => {
 };
 
 /**
- * Pose le mot de passe choisi et ouvre la session. `signToken` est injecté
- * par la route (il vit dans auth.controller.js) pour que le jeton soit
- * identique à celui d'une connexion normale.
+ * Pose le mot de passe choisi et ouvre la session, exactement comme une
+ * connexion normale (même jeton, même cookie — utils/sessionCookie.js).
  */
-const utiliserLien = (signToken) => async (req, res) => {
+const utiliserLien = async (req, res) => {
   const { code, password } = req.body;
   const empreinte = empreinteDuCode(code);
   const maintenant = new Date();
@@ -225,7 +225,7 @@ const utiliserLien = (signToken) => async (req, res) => {
 
   return res.json({
     message: 'Mot de passe enregistré',
-    token:   signToken(user),
+    expiresAt: ouvrirSession(req, res, user),
     user: {
       id: user.id, nom: user.nom, prenom: user.prenom, email: user.email,
       role: user.role, specimensAutorises: user.specimensAutorises,
