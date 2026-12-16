@@ -42,7 +42,8 @@ const createMoustique = z.object({
   // valeurs seulement, "Multi(pare)" était faux — une femelle ayant pondu une
   // seule fois est paucipare, pas multipare.
   parite:         z.enum(['Nullipare', 'Pare']).optional().nullable(),
-  repasSang:      z.enum(STATUT_SANGUIN_MOUSTIQUE).default('N'),
+  // Défaut NC (2026-12-09) : un repas non saisi n'est pas « à jeun ».
+  repasSang:      z.enum(STATUT_SANGUIN_MOUSTIQUE).default('NC'),
   organePreleve:  z.string().max(100).optional().nullable(),
   trancheHoraire: z.enum(TRANCHE_HORAIRE).optional().nullable(),
   solutionId:     optIntId,

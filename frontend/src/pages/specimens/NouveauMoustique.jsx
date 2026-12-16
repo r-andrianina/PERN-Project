@@ -30,7 +30,7 @@ export default function NouveauMoustique() {
     sexe:           'inconnu',
     stade:          '',
     parite:         '',
-    repasSang:      'N',
+    repasSang:      'NC',
     organePreleve:  '',
     trancheHoraire: '',
     solutionId:     '',
@@ -83,7 +83,9 @@ export default function NouveauMoustique() {
       const next = { ...f };
       if (sexeDisabled && f.sexe !== 'inconnu') next.sexe = 'inconnu';
       if (pariteDisabled && f.parite)          next.parite = '';
-      if (repasSangDisabled && f.repasSang !== 'N') next.repasSang = 'N';
+      // Mâle ou stade immature : ne se gorge pas (N). Sexe inconnu : on ne sait pas (NC).
+      const repasForce = (stadeImmature || f.sexe === 'M') ? 'N' : 'NC';
+      if (repasSangDisabled && f.repasSang !== repasForce) next.repasSang = repasForce;
       return next;
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -356,7 +358,7 @@ export default function NouveauMoustique() {
                     </div>
                   )}
                 </div>
-                {form.repasSang !== 'N' && (
+                {!['N', 'NC'].includes(form.repasSang) && (
                   <p className="text-xs text-danger font-medium">{t('nouveauSpecimen.statutSanguin')} : {formatGorgement(form.repasSang)}</p>
                 )}
                 {requiresTrancheHoraire && form.trancheHoraire && (

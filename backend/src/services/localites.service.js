@@ -1,4 +1,5 @@
 const prisma   = require('../config/prisma');
+const { fokontanyGeoPresente, MESSAGE_ABSENTE } = require('../utils/fokontanyGeo');
 const AppError = require('../utils/AppError');
 const { getAccessibleProjetIds, canBypass, projetScopeWhere, assertProjetAccessible } = require('../utils/access');
 
@@ -239,6 +240,10 @@ const remove = async (id, user) => {
 };
 
 const lookupFokontany = async (lat, lng) => {
+  // Table chargée hors migrations : absente, on le dit au lieu d'échouer en 500.
+  if (!(await fokontanyGeoPresente())) {
+    return { match: false, nearest: null, indisponible: true, message: MESSAGE_ABSENTE };
+  }
   const rows = await prisma.$queryRawUnsafe(
     `SELECT fokontany, commune, district, region
      FROM fokontany_geo

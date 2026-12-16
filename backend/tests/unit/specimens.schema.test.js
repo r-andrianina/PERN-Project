@@ -10,12 +10,12 @@ describe('schemas/specimens — Moustique', () => {
       expect(r.success).toBe(true);
     });
 
-    it('applique les défauts (nombre=1, sexe=inconnu, repasSang=N, insertMode=single)', () => {
+    it('applique les défauts (nombre=1, sexe=inconnu, repasSang=NC, insertMode=single)', () => {
       const r = schema.createMoustique.safeParse({ methodeId: 1, taxonomieId: 2 });
       expect(r.success).toBe(true);
       expect(r.data.nombre).toBe(1);
       expect(r.data.sexe).toBe('inconnu');
-      expect(r.data.repasSang).toBe('N');
+      expect(r.data.repasSang).toBe('NC'); // « N » = à jeun, une observation (audit 2026-12-09)
       expect(r.data.insertMode).toBe('single');
     });
 

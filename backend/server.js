@@ -18,4 +18,6 @@ const PORT = process.env.PORT || 3000;
 app.listen(PORT, () => {
   console.log(`🚀 Serveur démarré sur http://localhost:${PORT}`);
   console.log(`📋 Environnement : ${process.env.NODE_ENV || 'development'}`);
+  // Contours des fokontany : chargés hors migrations, simple avertissement s'ils manquent.
+  require('./src/utils/fokontanyGeo').verifierFokontanyGeo();
 });
