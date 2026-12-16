@@ -48,4 +48,16 @@ async function findReferencedSpecimenIds(specimenType, ids) {
   return set;
 }
 
-module.exports = { countSpecimenRefs, refsReason, findReferencedSpecimenIds };
+/**
+ * Opérations qui effacent l'historique propre à des spécimens supprimés
+ * (déplacements, déterminations — tables polymorphes, sans clé étrangère vers
+ * le spécimen). À passer dans la MÊME transaction que la suppression : sans
+ * elles, ces lignes restaient en base, rattachées à rien (2026-12-10). La
+ * suppression elle-même reste tracée dans audit_logs.
+ */
+function effacerHistorique(tx, specimenType, ids) {
+  const where = { specimenType, specimenId: { in: ids } };
+  return [tx.mouvementSpecimen.deleteMany({ where }), tx.determinationSpecimen.deleteMany({ where })];
+}
+
+module.exports = { countSpecimenRefs, refsReason, findReferencedSpecimenIds, effacerHistorique };

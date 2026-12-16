@@ -212,6 +212,8 @@ const update = async (id, data, user) => {
   return avec;
 };
 
+const CONTENU_CONTAINER = ['moustiques', 'tiques', 'puces', 'phlebotomes', 'culicoides', 'autresSpecimens'];
+
 const remove = async (id, user) => {
   const mission = await prisma.mission.findUnique({
     where: { id }, include: { _count: { select: { localites: true } } },
@@ -223,6 +225,14 @@ const remove = async (id, user) => {
   }
   if (mission._count.localites > 0)
     throw AppError.conflict(`Impossible — cette mission contient ${mission._count.localites} localité(s). Supprimez d'abord les localités.`);
+  // Les boîtes et plaques de la mission partent avec elle — mais une boîte
+  // peut contenir des spécimens d'une AUTRE mission : on le dit au lieu de
+  // laisser la base refuser sans explication.
+  const nonVides = await prisma.container.count({
+    where: { missionId: id, OR: CONTENU_CONTAINER.map((rel) => ({ [rel]: { some: {} } })) },
+  });
+  if (nonVides > 0)
+    throw AppError.conflict(`Impossible — ${nonVides} boîte(s) ou plaque(s) de cette mission contiennent encore des spécimens.`);
   await prisma.mission.delete({ where: { id } });
 };
 

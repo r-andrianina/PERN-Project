@@ -25,7 +25,7 @@ const prisma   = require('../config/prisma');
 const AppError = require('../utils/AppError');
 const { generateIdTerrain, generateMany, isIdTerrainUnique } = require('../utils/idTerrain');
 const { validatePlacement, nextAvailablePositions } = require('../utils/container');
-const { countSpecimenRefs, findReferencedSpecimenIds } = require('../utils/specimenRefs');
+const { countSpecimenRefs, findReferencedSpecimenIds, effacerHistorique } = require('../utils/specimenRefs');
 const { getAccessibleProjetIds, canBypass, projetScopeWhere, assertProjetAccessible } = require('../utils/access');
 const { libelleTaxonomie, TAXONOMIE_INCLUDE } = require('../utils/taxonomyResolve');
 
@@ -425,7 +425,10 @@ function createSpecimenService(config) {
     const refs = await countSpecimenRefs(refsKey, id);
     if (refs.total > 0) throw AppError.conflict(deleteBlockedMessage(refs));
 
-    await db().delete({ where: { id } });
+    await prisma.$transaction([
+      ...effacerHistorique(prisma, refsKey, [id]),
+      db().delete({ where: { id } }),
+    ]);
     return { before };
   };
 
@@ -452,7 +455,11 @@ function createSpecimenService(config) {
     const trouves   = await db().findMany({ where, select: { id: true, idTerrain: true } });
     const references = await findReferencedSpecimenIds(refsKey, trouves.map((r) => r.id));
     const supprimables = trouves.filter((r) => !references.has(r.id));
-    const { count } = await db().deleteMany({ where: { id: { in: supprimables.map((r) => r.id) } } });
+    const idsSupprimes = supprimables.map((r) => r.id);
+    const [, , { count }] = await prisma.$transaction([
+      ...effacerHistorique(prisma, refsKey, idsSupprimes),
+      db().deleteMany({ where: { id: { in: idsSupprimes } } }),
+    ]);
     // `supprimes` : ce qui a disparu, pour le journal d'audit.
     return { deleted: count, skipped: references.size, criteria: where, supprimes: supprimables };
   };
