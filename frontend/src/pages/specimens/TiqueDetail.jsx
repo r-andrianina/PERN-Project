@@ -19,6 +19,7 @@ import { useT, interpolate } from '../../lib/i18n';
 import { Field, SidebarRow, SidebarSection, EditSelect } from '../../components/SpecimenDetailParts';
 import AnalysesLabo from '../../components/AnalysesLabo';
 import HistoriqueDeplacements from '../../components/HistoriqueDeplacements';
+import HistoriqueDeterminations from '../../components/identification/HistoriqueDeterminations';
 
 const SEXE_TONE  = { M: 'info', F: 'danger', inconnu: 'default' };
 const taxoLabel  = (tx) => tx ? _taxoLabel(tx) : '—';
@@ -394,6 +395,12 @@ export default function TiqueDetail() {
               </SidebarRow>
             </SidebarSection>
           </Card>
+
+
+          <HistoriqueDeterminations endpoint={`/tiques/${id}`} type="tique" taxonomieId={tq.taxonomieId}
+
+
+            peutModifier={peutModifier} onSaved={(d) => setSpecimen(d.tique)} />
 
 
           <HistoriqueDeplacements endpoint={`/tiques/${id}`} cle={`${tq.container?.id ?? ''}-${tq.position ?? ''}`} />

@@ -68,7 +68,12 @@ function createSpecimenController(service, config) {
     res.json({ mouvements: await service.mouvements(parseInt(req.params.id), req.user) });
   };
 
-  return { list, getOne, create, update, remove, removeMany, mouvements };
+  // GET /<type>/:id/determinations — historique des identifications.
+  const determinations = async (req, res) => {
+    res.json({ determinations: await service.determinations(parseInt(req.params.id), req.user) });
+  };
+
+  return { list, getOne, create, update, remove, removeMany, mouvements, determinations };
 }
 
 module.exports = { createSpecimenController };

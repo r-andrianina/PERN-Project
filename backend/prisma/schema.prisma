@@ -62,6 +62,14 @@ enum TypeSpecimenTaxon {
   autre
 }
 
+// Méthode d'une détermination (audit 2026-12-09). Liste courte choisie par
+// l'utilisateur ; « non précisée » = information absente, pas une méthode.
+enum MethodeIdentification {
+  morphologique
+  moleculaire
+  non_precisee
+}
+
 enum TypeManipulation {
   // Préparation
   identification_morpho // E — clé dichotomique, parité, gorgement
@@ -201,6 +209,7 @@ model User {
   projetsResponsable   Projet[]            @relation("ResponsableProjet")
   auditLogs            AuditLog[]
   mouvementsSpecimens  MouvementSpecimen[]
+  determinationsSaisie DeterminationSpecimen[]
   projetsMembre        MembreProjet[]
   manipulationsLabo    ManipulationLabo[]  @relation("OperateurManipulation")
   validationsLabo      ManipulationLabo[]  @relation("ValidateurManipulation")
@@ -341,6 +350,8 @@ model Personnel {
 
   missionsChef Mission[]      @relation("ChefMission")
   missions     MissionAgent[]
+  // Déterminations attribuées à cette personne (audit 2026-12-09).
+  identifications DeterminationSpecimen[]
 
   @@map("personnel")
 }
@@ -493,6 +504,7 @@ model TaxonomieSpecimen {
   culicoides      Culicoide[]
   autresSpecimens AutreSpecimen[]
   synonymes       TaxonomieSynonyme[]
+  determinations  DeterminationSpecimen[]
 
   @@index([parentId])
   @@index([niveau])
@@ -1345,6 +1357,31 @@ model MouvementSpecimen {
 
   @@index([specimenType, specimenId, createdAt])
   @@map("mouvements_specimens")
+}
+
+// Historique des déterminations d'un spécimen (audit 2026-12-09) : chaque
+// identification (à la création, puis à chaque changement de taxon ou
+// confirmation) ajoute une ligne — qui (fiche Personnel), comment, quand, et
+// le compte qui l'a saisie. Polymorphe comme MouvementSpecimen ; le libellé du
+// taxon est copié pour rester lisible si le dictionnaire change.
+model DeterminationSpecimen {
+  id                 Int                   @id @default(autoincrement())
+  specimenType       TypeSpecimenTaxon     @map("specimen_type")
+  specimenId         Int                   @map("specimen_id")
+  taxonomieId        Int?                  @map("taxonomie_id")
+  taxonLibelle       String?               @map("taxon_libelle") @db.VarChar(300)
+  methode            MethodeIdentification @default(non_precisee)
+  identifieParId     Int?                  @map("identifie_par_id")
+  dateIdentification DateTime?             @map("date_identification") @db.Date
+  saisiParId         Int?                  @map("saisi_par_id")
+  createdAt          DateTime              @default(now()) @map("created_at")
+
+  taxonomie    TaxonomieSpecimen? @relation(fields: [taxonomieId], references: [id], onDelete: SetNull)
+  identifiePar Personnel?         @relation(fields: [identifieParId], references: [id], onDelete: SetNull)
+  saisiPar     User?              @relation(fields: [saisiParId], references: [id], onDelete: SetNull)
+
+  @@index([specimenType, specimenId, createdAt])
+  @@map("determinations_specimens")
 }
 
 model AuditLog {

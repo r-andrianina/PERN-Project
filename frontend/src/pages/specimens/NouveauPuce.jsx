@@ -14,11 +14,14 @@ import { Card } from '../../components/ui';
 import SpecimenIcon from '../../components/SpecimenIcon';
 import { STADE_OPTIONS_PUCE, formatStade } from '../../utils/stade';
 import { useT } from '../../lib/i18n';
+import ChampsProvenance from '../../components/identification/ChampsProvenance';
+import { PROVENANCE_VIDE } from '../../components/identification/methodesIdentification';
 
 export default function NouveauPuce() {
   const t = useT();
   const navigate = useNavigate();
 
+  const [provenance, setProvenance] = useState(PROVENANCE_VIDE);
   const [form, setForm] = useState({
     methodeId: '', hoteId: '', taxonomieId: '', idTerrain: '',
     nombre: '1', sexe: 'inconnu', stade: '',
@@ -90,6 +93,7 @@ export default function NouveauPuce() {
         methodeId:    parseInt(form.methodeId),
         hoteId:       form.hoteId ? parseInt(form.hoteId) : null,
         taxonomieId:  parseInt(form.taxonomieId),
+        ...provenance,
         solutionId:   form.solutionId  ? parseInt(form.solutionId)  : null,
         containerId:  form.containerId ? parseInt(form.containerId) : null,
         position:     form.position    || null,
@@ -158,6 +162,9 @@ export default function NouveauPuce() {
               value={form.taxonomieId} onChange={handleChange}
               loadOptions={chercherEspeces} selectedOption={optionTaxonomie}
               required error={errors.taxonomieId} />
+          </div>
+          <div className="mt-4">
+            <ChampsProvenance valeurs={provenance} onChange={(v) => { setProvenance(v); setIsDirty(true); }} />
           </div>
         </div>
 

@@ -55,7 +55,7 @@ const service = createSpecimenService({
 });
 
 const {
-  list: listPhlebotomes, getOne: getPhlebotome, mouvements: mouvementsPhlebotome, create: createPhlebotome,
+  list: listPhlebotomes, getOne: getPhlebotome, mouvements: mouvementsPhlebotome, determinations: determinationsPhlebotome, create: createPhlebotome,
   update: updatePhlebotome, remove: deletePhlebotome, removeMany: bulkDeletePhlebotomes,
 } = createSpecimenController(service, {
   entityLabel: 'Phlebotome',
@@ -149,6 +149,6 @@ const exportExcel = async (req, res) => {
 };
 
 module.exports = {
-  listPhlebotomes, getPhlebotome, mouvementsPhlebotome, createPhlebotome, updatePhlebotome,
+  listPhlebotomes, getPhlebotome, mouvementsPhlebotome, determinationsPhlebotome, createPhlebotome, updatePhlebotome,
   deletePhlebotome, bulkDeletePhlebotomes, exportExcel,
 };

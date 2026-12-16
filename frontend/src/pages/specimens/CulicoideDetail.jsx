@@ -21,6 +21,7 @@ import { useT, interpolate } from '../../lib/i18n';
 import { Field, SidebarRow, SidebarSection, EditSelect } from '../../components/SpecimenDetailParts';
 import AnalysesLabo from '../../components/AnalysesLabo';
 import HistoriqueDeplacements from '../../components/HistoriqueDeplacements';
+import HistoriqueDeterminations from '../../components/identification/HistoriqueDeterminations';
 
 const SEXE_TONE  = { M: 'info', F: 'danger', inconnu: 'default' };
 const taxoLabel  = (tx) => tx ? _taxoLabel(tx) : '—';
@@ -350,6 +351,12 @@ export default function CulicoideDetail() {
               </SidebarRow>
             </SidebarSection>
           </Card>
+
+
+          <HistoriqueDeterminations endpoint={`/culicoides/${id}`} type="culicoide" taxonomieId={p.taxonomieId}
+
+
+            peutModifier={peutModifier} onSaved={(d) => setSpecimen(d.culicoide)} />
 
 
           <HistoriqueDeplacements endpoint={`/culicoides/${id}`} cle={`${p.container?.id ?? ''}-${p.position ?? ''}`} />

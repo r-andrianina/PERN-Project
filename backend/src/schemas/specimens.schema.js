@@ -29,6 +29,17 @@ const insertMode = z.enum(['single', 'split']).default('single');
 const sexeEnumOpt = z.enum(['M', 'F', 'inconnu']).optional();
 const nombreOpt   = z.coerce.number().int().positive().optional();
 
+// Provenance de l'identification (audit 2026-12-09) : qui (fiche Personnel),
+// comment, quand. Pas de .default() (cf. ci-dessus) et '' → null, sinon
+// z.enum refuse la valeur vide d'un <select> non choisi.
+const METHODES_IDENTIFICATION = ['morphologique', 'moleculaire', 'non_precisee'];
+const vide = (v) => (v === '' ? null : v);
+const champsIdentification = {
+  identifieParId:        z.preprocess(vide, optIntId),
+  methodeIdentification: z.preprocess(vide, z.enum(METHODES_IDENTIFICATION).optional().nullable()),
+  dateIdentification:    z.preprocess(vide, dateStr),
+};
+
 // ── Moustique ─────────────────────────────────────────────────
 const createMoustique = z.object({
   methodeId:      intId,
@@ -52,6 +63,7 @@ const createMoustique = z.object({
   insertMode,
   dateCollecte:   dateStr,
   notes:          z.string().max(5000).optional().nullable(),
+  ...champsIdentification,
 });
 
 const updateMoustique = createMoustique
@@ -77,6 +89,7 @@ const createTique = z.object({
   insertMode,
   dateCollecte:    dateStr,
   notes:           z.string().max(5000).optional().nullable(),
+  ...champsIdentification,
 });
 
 const updateTique = createTique
@@ -100,6 +113,7 @@ const createPuce = z.object({
   insertMode,
   dateCollecte: dateStr,
   notes:        z.string().max(5000).optional().nullable(),
+  ...champsIdentification,
 });
 
 const updatePuce = createPuce
@@ -128,6 +142,7 @@ const champsPhlebotome = {
   insertMode,
   dateCollecte:  dateStr,
   notes:         z.string().max(5000).optional().nullable(),
+  ...champsIdentification,
 };
 
 // L'état abdominal n'a de sens que pour une femelle. Pour une MISE À JOUR,
@@ -164,6 +179,7 @@ const updateCulicoide = z.object(champsCulicoide)
   .refine((d) => Object.keys(d).length > 0, { message: 'Aucune modification fournie' });
 
 module.exports = {
+  METHODES_IDENTIFICATION,
   createMoustique, updateMoustique, createTique, updateTique, createPuce, updatePuce,
   createPhlebotome, updatePhlebotome, ETAT_ABDOMINAL, MSG_ETAT_MALE,
   createCulicoide, updateCulicoide, STATUT_ABDOMINAL_CULICOIDE, MSG_STATUT_MALE,

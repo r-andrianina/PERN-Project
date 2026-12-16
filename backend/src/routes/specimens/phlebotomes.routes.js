@@ -33,6 +33,7 @@ router.get('/export', requirePermission('donnees.exporter'), asyncHandler(ctrl.e
 router.get('/',       asyncHandler(ctrl.listPhlebotomes));
 router.get('/:id',    asyncHandler(ctrl.getPhlebotome));
 router.get('/:id/mouvements', asyncHandler(ctrl.mouvementsPhlebotome));
+router.get('/:id/determinations', asyncHandler(ctrl.determinationsPhlebotome));
 
 router.post('/',   requirePermission('specimens.saisir'), validate(schema.createPhlebotome), asyncHandler(ctrl.createPhlebotome));
 router.put('/:id', requirePermission('specimens.saisir'), validate(schema.updatePhlebotome), etatAbdominalFemelle, asyncHandler(ctrl.updatePhlebotome));

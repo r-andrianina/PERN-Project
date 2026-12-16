@@ -27,6 +27,13 @@ const { generateIdTerrain, generateMany, isIdTerrainUnique } = require('../utils
 const { validatePlacement, nextAvailablePositions } = require('../utils/container');
 const { countSpecimenRefs, findReferencedSpecimenIds } = require('../utils/specimenRefs');
 const { getAccessibleProjetIds, canBypass, projetScopeWhere, assertProjetAccessible } = require('../utils/access');
+const { libelleTaxonomie, TAXONOMIE_INCLUDE } = require('../utils/taxonomyResolve');
+
+// Provenance de l'identification (audit 2026-12-09). Ces champs ne sont pas
+// des colonnes du spécimen : ils alimentent l'historique des déterminations.
+const CHAMPS_IDENTIFICATION = ['identifieParId', 'methodeIdentification', 'dateIdentification'];
+const identificationFournie = (body) =>
+  CHAMPS_IDENTIFICATION.some((k) => body[k] !== undefined && body[k] !== null && body[k] !== '');
 
 /**
  * @param {object} config
@@ -56,6 +63,29 @@ function createSpecimenService(config) {
   } = config;
 
   const db = () => prisma[model];
+
+  // Ligne d'historique des déterminations, sans specimenId (posé par l'appelant).
+  // Le libellé du taxon est copié : il reste lisible si le dictionnaire change.
+  const donneesDetermination = async (taxonomieId, body, user) => {
+    if (body.identifieParId) {
+      const p = await prisma.personnel.findUnique({ where: { id: parseInt(body.identifieParId) }, select: { id: true } });
+      if (!p) throw AppError.badRequest('« Identifié par » : personne introuvable dans le dictionnaire Personnel');
+    }
+    let taxonLibelle = null;
+    if (taxonomieId) {
+      const tx = await prisma.taxonomieSpecimen.findUnique({ where: { id: taxonomieId }, ...TAXONOMIE_INCLUDE });
+      taxonLibelle = tx ? (libelleTaxonomie(tx) ?? tx.nom) : null;
+    }
+    return {
+      specimenType:       refsKey,
+      taxonomieId:        taxonomieId ?? null,
+      taxonLibelle,
+      methode:            body.methodeIdentification || 'non_precisee',
+      identifieParId:     body.identifieParId ? parseInt(body.identifieParId) : null,
+      dateIdentification: body.dateIdentification ? new Date(body.dateIdentification) : null,
+      saisiParId:         user?.id ?? null,
+    };
+  };
 
   const buildWhere = ({ methodeId, missionId, taxonomieId, typeSpecimenId, hoteId, sexe, search }) => {
     const where = {};
@@ -218,7 +248,18 @@ function createSpecimenService(config) {
         notes: notes || null,
       };
       const data = positions.map((p, i) => ({ ...baseData, position: p, idTerrain: ids[i] }));
-      const created = await db().createMany({ data });
+      // Première détermination de chaque individu, dans la même transaction.
+      const determination = baseData.taxonomieId
+        ? await donneesDetermination(baseData.taxonomieId, body, user) : null;
+      const created = await prisma.$transaction(async (tx) => {
+        const lignes = await tx[model].createManyAndReturn({ data, select: { id: true } });
+        if (determination) {
+          await tx.determinationSpecimen.createMany({
+            data: lignes.map((l) => ({ ...determination, specimenId: l.id })),
+          });
+        }
+        return { count: lignes.length };
+      });
       return {
         split: true,
         count: created.count,
@@ -244,7 +285,10 @@ function createSpecimenService(config) {
       finalIdTerrain = await generateIdTerrain(parseInt(methodeId));
     }
 
-    const item = await db().create({
+    const determination = taxonomieId
+      ? await donneesDetermination(parseInt(taxonomieId), body, user) : null;
+    const item = await prisma.$transaction(async (tx) => {
+     const cree = await tx[model].create({
       data: {
         idTerrain: finalIdTerrain,
         methodeId: parseInt(methodeId),
@@ -260,6 +304,9 @@ function createSpecimenService(config) {
         notes: notes || null,
       },
       include: includeBase,
+     });
+     if (determination) await tx.determinationSpecimen.create({ data: { ...determination, specimenId: cree.id } });
+     return cree;
     });
 
     return { split: false, item };
@@ -330,8 +377,18 @@ function createSpecimenService(config) {
     const apresPosition  = data.position    !== undefined ? (data.position || null) : before.position;
     const deplace = (apresContainer ?? null) !== (before.containerId ?? null)
       || (apresPosition ?? null) !== (before.position ?? null);
+    // Historique des déterminations : nouveau taxon, ou provenance renseignée
+    // (ex. confirmation moléculaire du même taxon).
+    const apresTaxon = data.taxonomieId !== undefined ? data.taxonomieId : before.taxonomieId;
+    const determine = (apresTaxon ?? null) !== (before.taxonomieId ?? null) || identificationFournie(body);
+    const operations = [db().update({ where: { id }, data, include: includeBase })];
+    if (determine) {
+      operations.push(prisma.determinationSpecimen.create({
+        data: { ...(await donneesDetermination(apresTaxon, body, user)), specimenId: id },
+      }));
+    }
     if (!deplace) {
-      const item = await db().update({ where: { id }, data, include: includeBase });
+      const [item] = await prisma.$transaction(operations);
       return { before, item };
     }
     const ids = [before.containerId, apresContainer].filter(Boolean);
@@ -339,7 +396,7 @@ function createSpecimenService(config) {
       where: { id: { in: ids } }, select: { id: true, code: true },
     })).map((c) => [c.id, c.code]));
     const [item] = await prisma.$transaction([
-      db().update({ where: { id }, data, include: includeBase }),
+      ...operations,
       prisma.mouvementSpecimen.create({ data: {
         specimenType: refsKey, specimenId: id,
         ancienContainerId: before.containerId ?? null,
@@ -411,7 +468,20 @@ function createSpecimenService(config) {
     });
   };
 
-  return { list, getById, create, update, remove, removeMany, pickAuditFields, mouvements };
+  // Historique des déterminations, de la plus récente à la plus ancienne.
+  const determinations = async (id, user) => {
+    await getById(id, user);
+    return prisma.determinationSpecimen.findMany({
+      where: { specimenType: refsKey, specimenId: id },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      include: {
+        identifiePar: { select: { id: true, nom: true } },
+        saisiPar:     { select: { id: true, nom: true, prenom: true } },
+      },
+    });
+  };
+
+  return { list, getById, create, update, remove, removeMany, pickAuditFields, mouvements, determinations };
 }
 
 module.exports = { createSpecimenService };

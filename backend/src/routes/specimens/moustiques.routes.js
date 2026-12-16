@@ -41,6 +41,7 @@ router.get('/export',  requirePermission('donnees.exporter'), asyncHandler(ctrl.
 router.get('/',        asyncHandler(ctrl.listMoustiques));
 router.get('/:id',     asyncHandler(ctrl.getMoustique));
 router.get('/:id/mouvements', asyncHandler(ctrl.mouvementsMoustique));
+router.get('/:id/determinations', asyncHandler(ctrl.determinationsMoustique));
 
 router.post('/',   requirePermission('specimens.saisir'), validate(schema.createMoustique), asyncHandler(ctrl.createMoustique));
 router.put('/:id', requirePermission('specimens.saisir'), validate(schema.updateMoustique), asyncHandler(ctrl.updateMoustique));
