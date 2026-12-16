@@ -5,10 +5,9 @@
 //   (veille pour un piège de nuit, jour même pour une collecte ponctuelle) ;
 // · corriger la date d'une méthode entraîne celle de ses spécimens ;
 // · une méthode planifiée sans date reçoit celle de son premier spécimen, et ne
-//   peut plus couvrir plusieurs nuits (ni par saisie, ni par import Excel) ;
+//   peut plus couvrir plusieurs nuits ;
 // · changer le régime d'un type recalcule la pose de ses méthodes.
 
-const ExcelJS = require('exceljs');
 const { resetBase, seedReferentiel, connecter, prisma, app, request } = require('./helpers');
 
 let jeton;
@@ -104,8 +103,6 @@ describe('Méthode planifiée sans date', () => {
   beforeEach(async () => {
     const r = await creerMethode({ typeMethodeId: ref.cdc.id });
     methodeId = r.body.methode?.id ?? r.body.id;
-    // L'import par méthode ne résout que les taxons typés « moustique ».
-    await prisma.taxonomieSpecimen.updateMany({ data: { type: 'moustique' } });
   });
 
   it('le premier spécimen daté fixe la date, les suivants la suivent', async () => {
@@ -117,33 +114,6 @@ describe('Méthode planifiée sans date', () => {
     expect((await creerMoustique(methodeId, { dateCollecte: '2026-04-12' })).status).toBe(201);
     const dates = (await prisma.moustique.findMany({ where: { methodeId } })).map((x) => jour(x.dateCollecte));
     expect(dates).toEqual(['2026-04-10', '2026-04-10']);
-  });
-
-  const fichier = async (dates) => {
-    const wb = new ExcelJS.Workbook();
-    const ws = wb.addWorksheet('Moustiques');
-    ws.addRow(['Genre', 'Espece', 'Nombre', 'Sexe', 'Stade', 'Parite', 'Repas', 'Organe', 'Date', 'Notes']);
-    for (const d of dates) ws.addRow([ref.genre.nom, ref.espece.nom, 1, 'F', null, null, null, null, new Date(`${d}T00:00:00Z`), null]);
-    return Buffer.from(await wb.xlsx.writeBuffer());
-  };
-  const importerSurMethode = async (dates) => auth(request(app).post('/api/v1/moustiques/import'))
-    .field('methodeId', String(methodeId))
-    .attach('file', await fichier(dates), 'm.xlsx');
-
-  it('import : une seule date fixe la méthode', async () => {
-    const r = await importerSurMethode(['2026-05-02', '2026-05-02']);
-    expect(r.status).toBe(201);
-    expect(jour((await lire(methodeId)).dateReleve)).toBe('2026-05-02');
-    const dates = (await prisma.moustique.findMany({ where: { methodeId } })).map((x) => jour(x.dateCollecte));
-    expect(dates).toEqual(['2026-05-02', '2026-05-02']);
-  });
-
-  it('import : plusieurs dates sur une seule méthode sont refusées', async () => {
-    const r = await importerSurMethode(['2026-05-02', '2026-05-03']);
-    expect(r.status).toBe(400);
-    expect(r.body.error).toMatch(/2 dates/);
-    expect(await prisma.moustique.count({ where: { methodeId } })).toBe(0);
-    expect((await lire(methodeId)).dateReleve).toBeNull();
   });
 });
 

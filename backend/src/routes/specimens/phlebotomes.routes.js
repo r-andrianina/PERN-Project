@@ -1,6 +1,5 @@
 // backend/src/routes/specimens/phlebotomes.routes.js
-// Phlébotomes — table propre depuis le 2026-12-04, mêmes routes que les puces
-// (sans import par méthode, que le frontend n'appelle pour aucun type).
+// Phlébotomes — table propre depuis le 2026-12-04, mêmes routes que les puces.
 
 const express      = require('express');
 const router       = express.Router();
