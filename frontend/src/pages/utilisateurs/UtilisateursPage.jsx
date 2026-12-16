@@ -33,6 +33,8 @@ const getSpecimens = (t) => [
   { value: 'moustique', label: t('specimenTypes.moustique'), color: 'bg-specimen-moustique/10 text-specimen-moustique border-specimen-moustique/20' },
   { value: 'tique',     label: t('specimenTypes.tique'),     color: 'bg-specimen-tique/10 text-specimen-tique border-specimen-tique/20'             },
   { value: 'puce',      label: t('specimenTypes.puce'),      color: 'bg-specimen-puce/10 text-specimen-puce border-specimen-puce/20'                },
+  { value: 'phlebotome', label: t('specimenTypes.phlebotome'), color: 'bg-specimen-phlebotome/10 text-specimen-phlebotome border-specimen-phlebotome/20' },
+  { value: 'culicoide',  label: t('specimenTypes.culicoide'),  color: 'bg-specimen-culicoide/10 text-specimen-culicoide border-specimen-culicoide/20' },
   { value: 'autre',     label: t('utilisateursPage.autresLabel'), color: 'bg-fg-subtle/10 text-fg-muted border-border'                              },
 ];
 

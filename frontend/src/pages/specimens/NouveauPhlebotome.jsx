@@ -1,0 +1,265 @@
+// Nouveau phlébotome — table propre depuis le 2026-12-04, formulaire calqué
+// sur celui des puces (sans hôte), avec deux caractères propres : l'état
+// abdominal (femelles seulement) et le montage sur lame.
+import { useState, useEffect } from 'react';
+import { useNavigate, Link } from 'react-router-dom';
+import { useEspecesTaxonomie } from '../../hooks/useEspecesTaxonomie';
+import { useUnsavedChanges } from '../../hooks/useUnsavedChanges';
+import { ChevronLeft, Microscope, FlaskConical, FileText, Check, Loader2, Info, Tag } from 'lucide-react';
+import api from '../../api/axios';
+import { toast } from '../../lib/toast';
+import FormField from '../../components/FormField';
+import MethodeCascade from '../../components/MethodeCascade';
+import DateCollecteField from '../../components/DateCollecteField';
+import IdTerrainField from '../../components/IdTerrainField';
+import ContainerSelector from '../../components/ContainerSelector';
+import { Card } from '../../components/ui';
+import SpecimenIcon from '../../components/SpecimenIcon';
+import { STADE_OPTIONS_PHLEBOTOME, formatStade } from '../../utils/stade';
+import { optionsEtatAbdominal, optionsMontage, libelleEtatAbdominal } from '../../utils/phlebotome';
+import { useT } from '../../lib/i18n';
+
+export default function NouveauPhlebotome() {
+  const t = useT();
+  const navigate = useNavigate();
+
+  const [form, setForm] = useState({
+    methodeId: '', taxonomieId: '', idTerrain: '',
+    // Les phlébotomes se capturent adultes (pièges lumineux, adhésifs).
+    nombre: '1', sexe: 'inconnu', stade: 'A',
+    etatAbdominal: '', montage: '',
+    solutionId: '',
+    containerId: '', position: '', insertMode: 'single',
+    dateCollecte: '', notes: '',
+  });
+  const [missionId, setMissionId] = useState(null);
+  const [selectedMethode, setSelectedMethode] = useState(null);
+  const [solutions,  setSolutions]  = useState([]);
+  const [isLoading,  setIsLoading]  = useState(false);
+  const [errors,     setErrors]     = useState({});
+  const [isDirty,    setIsDirty]    = useState(false);
+
+  const desarmerGarde = useUnsavedChanges(isDirty);
+  const { chercherEspeces, optionTaxonomie } = useEspecesTaxonomie('phlebotome', form.taxonomieId);
+
+  useEffect(() => {
+    api.get('/dictionnaire/solutions-conservation', { params: { actif: 'true' } })
+      .then((sRes) => setSolutions(sRes.data.items || []))
+      .catch(() => toast.error(t('nouveauSpecimen.loadRefsError')));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const handleChange = (e) => {
+    const { name, value } = e.target;
+    setErrors({ ...errors, [name]: null });
+    setIsDirty(true);
+    setForm({ ...form, [name]: value });
+  };
+
+  // ── Cascades : stade immature → sexe inconnu ; mâle → pas d'état abdominal ──
+  const stadeImmature = form.stade === 'L' || form.stade === 'E' || form.stade === 'N';
+  const sexeForce     = stadeImmature ? 'inconnu' : form.sexe;
+  const etatVisible   = sexeForce !== 'M' && !stadeImmature;
+
+  useEffect(() => {
+    setForm((f) => ({
+      ...f,
+      sexe:          stadeImmature ? 'inconnu' : f.sexe,
+      etatAbdominal: etatVisible ? f.etatAbdominal : '',
+    }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [form.stade, form.sexe]);
+
+  const validate = () => {
+    const errs = {};
+    if (!form.methodeId)   errs.methodeId   = t('nouveauSpecimen.methodeRequired');
+    if (!form.taxonomieId) errs.taxonomieId = t('nouveauSpecimen.taxonomieRequired');
+    if (!form.nombre || parseInt(form.nombre) < 1) errs.nombre = t('nouveauSpecimen.nombreInvalide');
+    if (form.containerId && !form.position && form.insertMode !== 'split') {
+      errs.position = t('nouveauSpecimen.positionRequired');
+    }
+    setErrors(errs);
+    return Object.keys(errs).length === 0;
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    if (!validate()) return;
+    setIsLoading(true);
+    try {
+      await api.post('/phlebotomes', {
+        ...form,
+        sexe:          sexeForce,
+        methodeId:     parseInt(form.methodeId),
+        taxonomieId:   parseInt(form.taxonomieId),
+        etatAbdominal: etatVisible && form.etatAbdominal ? form.etatAbdominal : null,
+        montage:       form.montage === '' ? null : form.montage === 'oui',
+        solutionId:    form.solutionId  ? parseInt(form.solutionId)  : null,
+        containerId:   form.containerId ? parseInt(form.containerId) : null,
+        position:      form.position    || null,
+        nombre:        parseInt(form.nombre),
+        dateCollecte:  form.dateCollecte || null,
+      });
+      desarmerGarde();
+      navigate('/specimens/phlebotomes');
+    } catch (err) {
+      setErrors({ submit: err.response?.data?.error || t('nouveauSpecimen.creationError') });
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const solutionOptions = solutions.map(s => ({ value: s.id, label: `${s.nom}${s.temperature ? ' (' + s.temperature + ')' : ''}` }));
+  const sexeOptions     = [{ value: 'M', label: t('sexe.M') }, { value: 'F', label: t('sexe.F') }, { value: 'inconnu', label: t('sexe.inconnu') }];
+
+  return (
+    <div className="space-y-5">
+      <Link to="/specimens/phlebotomes" className="inline-flex items-center gap-1.5 text-sm text-fg-muted hover:text-fg transition-colors">
+        <ChevronLeft size={16} /> {t('dashboard.phlebotomes')}
+      </Link>
+
+      <form onSubmit={handleSubmit}>
+        <div className="grid grid-cols-1 xl:grid-cols-[1fr,280px] gap-5 items-start">
+          <div className="space-y-5">
+            {errors.submit && (
+              <div className="p-4 bg-danger/10 border border-danger/20 rounded-2xl text-sm text-danger">{errors.submit}</div>
+            )}
+
+        <div className="card p-6">
+          <h2 className="section-title">
+            <SpecimenIcon type="phlebotome" size={18} />
+            {t('nouveauSpecimen.identification')}
+          </h2>
+          <div className="space-y-4">
+            <MethodeCascade
+              methodeId={form.methodeId}
+              onChange={(id) => { setErrors((e) => ({ ...e, methodeId: null })); setForm((f) => ({ ...f, methodeId: id, containerId: '', position: '' })); }}
+              onMissionChange={setMissionId}
+              onMethodeObjectChange={setSelectedMethode}
+              error={errors.methodeId}
+            />
+            <IdTerrainField
+              methodeId={form.methodeId}
+              value={form.idTerrain}
+              onChange={(v) => setForm((f) => ({ ...f, idTerrain: v }))}
+              error={errors.idTerrain}
+            />
+            <FormField label={t('nouveauSpecimen.genreEspece')} name="taxonomieId" type="select"
+              value={form.taxonomieId} onChange={handleChange}
+              loadOptions={chercherEspeces} selectedOption={optionTaxonomie}
+              required error={errors.taxonomieId}
+              hint={t('nouveauPhlebotome.taxonomieHint')} />
+          </div>
+        </div>
+
+        {/* Morphologie — Stade AVANT Sexe */}
+        <div className="card p-6">
+          <h2 className="section-title">
+            <Microscope size={17} className="text-blue-500" />
+            {t('nouveauSpecimen.morphologie')}
+          </h2>
+          {stadeImmature && (
+            <div className="mb-4 p-3 bg-info/10 border border-info/20 rounded-xl flex items-start gap-2 text-xs text-info">
+              <Info size={13} className="mt-0.5 flex-shrink-0" />
+              <span>{t('nouveauSpecimen.stadePrefix')} <strong>{formatStade(form.stade)}</strong>, {t('nouveauTique.stadeImmatureHint')}</span>
+            </div>
+          )}
+          <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+            <FormField label={t('nouveauSpecimen.nombre')} name="nombre" type="number" value={form.nombre} onChange={handleChange} required error={errors.nombre} />
+            <FormField label={t('nouveauSpecimen.stade')} name="stade" type="select" value={form.stade} onChange={handleChange} options={STADE_OPTIONS_PHLEBOTOME} />
+            <FormField label={t('nouveauSpecimen.sexe')} name="sexe" type="select"
+              value={sexeForce} onChange={handleChange}
+              options={sexeOptions} disabled={stadeImmature}
+              hint={stadeImmature ? t('nouveauTique.sexeIndeterminable') : undefined} />
+            <FormField label={t('phlebotome.etatAbdominal')} name="etatAbdominal" type="select"
+              value={form.etatAbdominal} onChange={handleChange}
+              options={optionsEtatAbdominal(t)} disabled={!etatVisible}
+              hint={etatVisible ? t('phlebotome.etatAbdominalHint') : t('phlebotome.etatAbdominalFemelles')} />
+            <FormField label={t('phlebotome.montage')} name="montage" type="select"
+              value={form.montage} onChange={handleChange}
+              options={optionsMontage(t)} hint={t('phlebotome.montageHint')} />
+          </div>
+        </div>
+
+        {/* Conservation */}
+        <div className="card p-6">
+          <h2 className="section-title">
+            <FlaskConical size={17} className="text-purple-500" />
+            {t('nouveauSpecimen.conservation')}
+          </h2>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-5">
+            <FormField label={t('nouveauSpecimen.solutionConservation')} name="solutionId" type="select" value={form.solutionId} onChange={handleChange} options={solutionOptions} />
+            <DateCollecteField methode={selectedMethode} value={form.dateCollecte} onChange={handleChange} />
+          </div>
+          <ContainerSelector
+            missionId={missionId}
+            value={{ containerId: form.containerId, position: form.position, insertMode: form.insertMode }}
+            onChange={({ containerId, position, insertMode }) =>
+              setForm((f) => ({ ...f, containerId, position, insertMode }))}
+            nombre={parseInt(form.nombre) || 1}
+            error={errors.position}
+            types={['BOITE']}
+          />
+        </div>
+
+        <div className="card p-6">
+          <h2 className="section-title">
+            <FileText size={17} className="text-gray-400" />
+            {t('nouveauSpecimen.notesObservations')}
+          </h2>
+          <FormField name="notes" type="textarea" value={form.notes} onChange={handleChange}
+            placeholder={t('nouveauSpecimen.notesPlaceholder')} />
+        </div>
+
+        <div className="flex items-center justify-end gap-3">
+          <Link to="/specimens/phlebotomes" className="btn-secondary">{t('common.cancel')}</Link>
+          <button type="submit" disabled={isLoading} className="btn-primary">
+            {isLoading ? <><Loader2 size={15} className="animate-spin" /> {t('nouveauSpecimen.saving')}</> : <><Check size={15} /> {t('nouveauPhlebotome.save')}</>}
+          </button>
+        </div>
+
+          </div>{/* fin formulaire */}
+
+          {/* ═══ Sidebar ═══ */}
+          <aside className="space-y-4 xl:sticky xl:top-4 self-start">
+            <Card padding="sm" tone="primary">
+              <div className="flex items-center gap-2 mb-3">
+                <SpecimenIcon type="phlebotome" size={22} />
+                <p className="text-xs font-semibold text-fg uppercase tracking-wider">{t('nouveauSpecimen.preview')}</p>
+              </div>
+              <div className="space-y-2.5">
+                <div>
+                  <p className="text-2xs text-fg-subtle uppercase tracking-wider mb-0.5">{t('nouveauSpecimen.espece')}</p>
+                  {optionTaxonomie ? (
+                    <p className="text-sm font-semibold italic text-specimen-phlebotome">{optionTaxonomie.label}</p>
+                  ) : <p className="text-xs text-fg-subtle italic">{t('nouveauSpecimen.toSelect')}</p>}
+                </div>
+                {form.idTerrain && (
+                  <div>
+                    <p className="text-2xs text-fg-subtle uppercase tracking-wider mb-0.5 flex items-center gap-1"><Tag size={9} /> {t('nouveauSpecimen.idTerrain')}</p>
+                    <p className="text-sm font-mono font-bold text-primary">{form.idTerrain}</p>
+                  </div>
+                )}
+                <div className="grid grid-cols-2 gap-2 text-xs">
+                  <div><p className="text-fg-subtle mb-0.5">{t('nouveauSpecimen.nombre')}</p><p className="font-semibold text-fg">{form.nombre || '—'}</p></div>
+                  <div><p className="text-fg-subtle mb-0.5">{t('nouveauSpecimen.sexe')}</p><p className="font-semibold text-fg capitalize">{sexeForce === 'inconnu' ? '—' : sexeForce === 'M' ? t('sexe.M') : t('sexe.F')}</p></div>
+                  {form.stade && <div><p className="text-fg-subtle mb-0.5">{t('nouveauSpecimen.stade')}</p><p className="font-semibold text-fg">{formatStade(form.stade)}</p></div>}
+                  {etatVisible && form.etatAbdominal && <div><p className="text-fg-subtle mb-0.5">{t('phlebotome.etatAbdominal')}</p><p className="font-semibold text-fg">{libelleEtatAbdominal(t, form.etatAbdominal)}</p></div>}
+                </div>
+              </div>
+            </Card>
+
+            <Card padding="sm">
+              <p className="text-xs text-fg-muted space-y-1.5 leading-relaxed">
+                <span className="block font-semibold text-fg mb-1">{t('nouveauSpecimen.tips')}</span>
+                <span className="block">• {t('nouveauPhlebotome.aideTaxonomie')}</span>
+                <span className="block">• {t('nouveauPhlebotome.aideEtat')}</span>
+                <span className="block">• {t('nouveauPuce.helpBoitePrefix')} <strong>{t('nouveauPuce.helpBoiteWord')}</strong> {t('nouveauPuce.helpBoiteSuffix')}</span>
+              </p>
+            </Card>
+          </aside>
+        </div>
+      </form>
+    </div>
+  );
+}

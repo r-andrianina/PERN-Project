@@ -18,6 +18,8 @@ const TONES = {
   'specimen-moustique': 'bg-specimen-moustique/10 text-specimen-moustique border-specimen-moustique/20',
   'specimen-tique':     'bg-specimen-tique/10 text-specimen-tique border-specimen-tique/20',
   'specimen-puce':      'bg-specimen-puce/10 text-specimen-puce border-specimen-puce/20',
+  'specimen-phlebotome': 'bg-specimen-phlebotome/10 text-specimen-phlebotome border-specimen-phlebotome/20',
+  'specimen-culicoide':  'bg-specimen-culicoide/10 text-specimen-culicoide border-specimen-culicoide/20',
 
   // Rôles
   'role-admin':     'bg-role-admin/10 text-role-admin border-role-admin/20',

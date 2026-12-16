@@ -27,6 +27,8 @@ const getTypeCfg = (t) => ({
   moustique: { color: '#1D9E75', label: t('specimenTypes.moustique'), icon: '/icons/mosquito.png' },
   tique:     { color: '#f59e0b', label: t('specimenTypes.tique'),     icon: '/icons/tick.png'     },
   puce:      { color: '#ef4444', label: t('specimenTypes.puce'),      icon: '/icons/flea.png'     },
+  phlebotome: { color: '#0ea5e9', label: t('specimenTypes.phlebotome'), icon: '/icons/sandfly.svg' },
+  culicoide:  { color: '#d946ef', label: t('specimenTypes.culicoide'),  icon: '/icons/culicoides.svg' },
 });
 
 // ── Pastille d'un regroupement ────────────────────────────────
@@ -186,7 +188,7 @@ export default function CartePage() {
 
   // Types autorisés pour cet utilisateur
   const autorises = canBypass(user?.role)
-    ? ['moustique', 'tique', 'puce']
+    ? ['moustique', 'tique', 'puce', 'phlebotome', 'culicoide']
     : (user?.specimensAutorises || []);
 
   const [points,       setPoints]       = useState([]);

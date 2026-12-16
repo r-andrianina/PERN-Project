@@ -31,10 +31,10 @@ export const getModules = (t) => [
 
 // ── Options de formulaire ─────────────────────────────────────
 
-const SPECIMEN_ENDPOINTS = { moustique: 'moustiques', tique: 'tiques', puce: 'puces', autre: 'autres-specimens' };
+const SPECIMEN_ENDPOINTS = { moustique: 'moustiques', tique: 'tiques', puce: 'puces', phlebotome: 'phlebotomes', culicoide: 'culicoides', autre: 'autres-specimens' };
 const getSpecimenTypeOptions = (t) => [
   { value: 'moustique', label: t('specimenTypes.moustique') }, { value: 'tique', label: t('specimenTypes.tique') },
-  { value: 'puce', label: t('specimenTypes.puce') }, { value: 'autre', label: t('specimenTypes.autre') },
+  { value: 'puce', label: t('specimenTypes.puce') }, { value: 'phlebotome', label: t('specimenTypes.phlebotome') }, { value: 'culicoide', label: t('specimenTypes.culicoide') }, { value: 'autre', label: t('specimenTypes.autre') },
 ];
 const getNiveauConfianceOptions = (t) => [
   { value: 'certain', label: t('nouvelleManip.confianceCertain') }, { value: 'probable', label: t('nouvelleManip.confianceProbable') }, { value: 'douteux', label: t('nouvelleManip.confianceDouteux') },
@@ -561,7 +561,7 @@ export default function NouvelleManipulation() {
       setSearching(true);
       try {
         const r = await api.get(`/${endpoint}`, { params: { search: specimenSearch, limit: 20 } });
-        const items = r.data.specimens ?? r.data.moustiques ?? r.data.tiques ?? r.data.puces ?? [];
+        const items = r.data.specimens ?? r.data.moustiques ?? r.data.tiques ?? r.data.puces ?? r.data.phlebotomes ?? r.data.culicoides ?? [];
         setSpecimenOptions(items.map((s) => ({
           value: s.id,
           label: [s.idTerrain || `#${s.id}`, s.typeSpecimen?.nom, s.taxonomie?.nom].filter(Boolean).join(' — '),

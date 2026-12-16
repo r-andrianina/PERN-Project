@@ -17,6 +17,8 @@ const ICON_TONES = {
   'specimen-moustique': 'bg-specimen-moustique/10 text-specimen-moustique',
   'specimen-tique':     'bg-specimen-tique/10 text-specimen-tique',
   'specimen-puce':      'bg-specimen-puce/10 text-specimen-puce',
+  'specimen-phlebotome': 'bg-specimen-phlebotome/10 text-specimen-phlebotome',
+  'specimen-culicoide':  'bg-specimen-culicoide/10 text-specimen-culicoide',
 };
 
 export default function PageHeader({

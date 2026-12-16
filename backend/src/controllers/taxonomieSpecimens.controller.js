@@ -124,7 +124,7 @@ const list = async (req, res) => {
         } }
       : { include: {
           parent:  { select: { id: true, niveau: true, nom: true } },
-          _count:  { select: { enfants: true, moustiques: true, tiques: true, puces: true, autresSpecimens: true } },
+          _count:  { select: { enfants: true, moustiques: true, tiques: true, puces: true, phlebotomes: true, culicoides: true, autresSpecimens: true } },
         } }),
     orderBy: [{ niveau: 'asc' }, { nom: 'asc' }],
     ...(take ? { take } : {}),
@@ -171,7 +171,7 @@ const getOne = async (req, res) => {
       parent:    PARENT_SUR_3_NIVEAUX,
       enfants:   { orderBy: [{ niveau: 'asc' }, { nom: 'asc' }] },
       synonymes: { select: { id: true, nom: true, auteur: true, annee: true } },
-      _count:    { select: { moustiques: true, tiques: true, puces: true, autresSpecimens: true } },
+      _count:    { select: { moustiques: true, tiques: true, puces: true, phlebotomes: true, culicoides: true, autresSpecimens: true } },
     },
   });
   if (!item) return res.status(404).json({ error: 'Taxonomie introuvable' });
@@ -196,7 +196,7 @@ const create = async (req, res) => {
   // Le type se propage du parent (si présent)
   const typeFinal = niveau === 'ordre' ? (type ?? null) : (parent?.type ?? type ?? null);
   if (niveau === 'ordre' && !typeFinal) {
-    return res.status(400).json({ error: 'type obligatoire au niveau ordre (moustique, tique, puce ou autre)' });
+    return res.status(400).json({ error: 'type obligatoire au niveau ordre (moustique, tique, puce, phlebotome, culicoide ou autre)' });
   }
 
   const dupError = await checkDuplicate({ niveau, nom, parentId: parent?.id ?? null, type: typeFinal });
@@ -280,7 +280,7 @@ const remove = async (req, res) => {
   const id = parseInt(req.params.id);
   const item = await prisma.taxonomieSpecimen.findUnique({
     where: { id },
-    include: { _count: { select: { enfants: true, moustiques: true, tiques: true, puces: true, autresSpecimens: true } } },
+    include: { _count: { select: { enfants: true, moustiques: true, tiques: true, puces: true, phlebotomes: true, culicoides: true, autresSpecimens: true } } },
   });
   if (!item) return res.status(404).json({ error: 'Taxonomie introuvable' });
 
@@ -292,7 +292,7 @@ const remove = async (req, res) => {
   // étrangère — elle mettrait silencieusement taxonomie_id à NULL sur les
   // spécimens concernés. Latent jusqu'ici faute de taxonomie de type `autre`
   // en base ; réel depuis que l'import en crée (2026-09-23).
-  const total = item._count.moustiques + item._count.tiques + item._count.puces
+  const total = item._count.moustiques + item._count.tiques + item._count.puces + item._count.phlebotomes + item._count.culicoides
     + item._count.autresSpecimens;
   if (total > 0) {
     return res.status(409).json({ error: `Impossible : utilisée par ${total} spécimen(s). Désactivez plutôt.` });

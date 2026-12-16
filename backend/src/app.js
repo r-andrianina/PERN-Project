@@ -39,6 +39,8 @@ app.use('/api/v1/containers', require('./routes/containers.routes'));
 app.use('/api/v1/moustiques',        require('./routes/specimens/moustiques.routes'));
 app.use('/api/v1/tiques',           require('./routes/specimens/tiques.routes'));
 app.use('/api/v1/puces',            require('./routes/specimens/puces.routes'));
+app.use('/api/v1/phlebotomes',      require('./routes/specimens/phlebotomes.routes'));
+app.use('/api/v1/culicoides',       require('./routes/specimens/culicoides.routes'));
 app.use('/api/v1/autres-specimens', require('./routes/specimens/autresSpecimens.routes'));
 app.use('/api/v1/labo',             require('./routes/labo.routes'));
 app.use('/api/v1/pools',            require('./routes/pools.routes'));

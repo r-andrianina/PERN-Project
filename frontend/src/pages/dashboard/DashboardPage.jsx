@@ -15,7 +15,7 @@ import SpecimenIcon from '../../components/SpecimenIcon';
 import { useT } from '../../lib/i18n';
 
 
-const TYPE_COLOR = { moustique: '#1D9E75', tique: '#f59e0b', puce: '#ef4444' };
+const TYPE_COLOR = { moustique: '#1D9E75', tique: '#f59e0b', puce: '#ef4444', phlebotome: '#0ea5e9', culicoide: '#d946ef' };
 
 // ── Tooltip personnalisé pour l'AreaChart ─────────────────────
 function CustomTooltip({ active, payload, label }) {
@@ -73,8 +73,10 @@ export default function DashboardPage() {
   const totalMoustiques = totaux.moustiques      ?? null;
   const totalTiques     = totaux.tiques          ?? null;
   const totalPuces      = totaux.puces           ?? null;
+  const totalPhlebotomes = totaux.phlebotomes    ?? null;
+  const totalCulicoides  = totaux.culicoides     ?? null;
   const totalSpecimens  = (totalMoustiques !== null && totalTiques !== null && totalPuces !== null)
-    ? totalMoustiques + totalTiques + totalPuces
+    ? totalMoustiques + totalTiques + totalPuces + (totalPhlebotomes ?? 0) + (totalCulicoides ?? 0)
     : null;
 
   const missions = stats?.missionsRecentes ?? [];
@@ -85,13 +87,15 @@ export default function DashboardPage() {
   const greeting = hour < 12 ? t('dashboard.greetingMorning') : hour < 18 ? t('dashboard.greetingAfternoon') : t('dashboard.greetingEvening');
 
   // Données pour le donut (répartition par type)
-  const donutData = ['moustique', 'tique', 'puce']
+  const donutData = ['moustique', 'tique', 'puce', 'phlebotome', 'culicoide']
     .filter(st => canSee(st))
     .map(st => ({
       name:  t(`specimenTypes.${st}`),
       value: st === 'moustique' ? (totalMoustiques || 0)
            : st === 'tique'     ? (totalTiques     || 0)
-           :                      (totalPuces      || 0),
+           : st === 'puce'      ? (totalPuces      || 0)
+           : st === 'phlebotome' ? (totalPhlebotomes || 0)
+           :                      (totalCulicoides  || 0),
       color: TYPE_COLOR[st],
       type:  st,
     }))
@@ -126,8 +130,8 @@ export default function DashboardPage() {
         )}
       </div>
 
-      {/* Tiques + Puces + Profil */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      {/* Tiques + Puces + Phlébotomes + Culicoides + Profil */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
         {canSee('tique') && (
           <DashboardStat label={t('dashboard.tiques')} value={totalTiques} to="/specimens/tiques"
             iconNode={<SpecimenIcon type="tique" size={24} />} iconBg="bg-specimen-tique/10" />
@@ -135,6 +139,14 @@ export default function DashboardPage() {
         {canSee('puce') && (
           <DashboardStat label={t('dashboard.puces')} value={totalPuces} to="/specimens/puces"
             iconNode={<SpecimenIcon type="puce" size={24} />} iconBg="bg-specimen-puce/10" />
+        )}
+        {canSee('phlebotome') && (
+          <DashboardStat label={t('dashboard.phlebotomes')} value={totalPhlebotomes} to="/specimens/phlebotomes"
+            iconNode={<SpecimenIcon type="phlebotome" size={24} />} iconBg="bg-specimen-phlebotome/10" />
+        )}
+        {canSee('culicoide') && (
+          <DashboardStat label={t('dashboard.culicoides')} value={totalCulicoides} to="/specimens/culicoides"
+            iconNode={<SpecimenIcon type="culicoide" size={24} />} iconBg="bg-specimen-culicoide/10" />
         )}
         <Card padding="none" className="p-5 bg-gradient-to-br from-primary to-primary-700 border-0">
           <p className="text-xs text-primary-100 font-medium uppercase tracking-wider mb-1">{t('dashboard.myProfile')}</p>

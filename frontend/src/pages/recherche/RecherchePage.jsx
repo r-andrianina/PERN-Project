@@ -17,16 +17,18 @@ import { STADE_OPTIONS_MOUSTIQUE, formatStade } from '../../utils/stade';
 import { GORGEMENT_OPTIONS, GORGEMENT_OPTIONS_TIQUE, formatGorgement, formatGorgementTique } from '../../utils/gorgement';
 import { taxoLabel } from '../../utils/taxoLabel';
 import { libellePartieCorps } from '../../utils/tique';
+import { libelleEtatAbdominal } from '../../utils/phlebotome';
+import { libelleStatutAbdominal } from '../../utils/culicoide';
 import { useT, interpolate } from '../../lib/i18n';
 
 // ── Constantes UI ─────────────────────────────────────────────
-const TYPE_TONE  = { moustique: 'specimen-moustique', tique: 'specimen-tique', puce: 'specimen-puce', autre: 'specimen-autre' };
-const getTypeLabel = (t) => ({ moustique: t('specimenTypes.moustique'), tique: t('specimenTypes.tique'), puce: t('specimenTypes.puce'), autre: t('specimenTypes.autre') });
+const TYPE_TONE  = { moustique: 'specimen-moustique', tique: 'specimen-tique', puce: 'specimen-puce', phlebotome: 'specimen-phlebotome', culicoide: 'specimen-culicoide', autre: 'specimen-autre' };
+const getTypeLabel = (t) => ({ moustique: t('specimenTypes.moustique'), tique: t('specimenTypes.tique'), puce: t('specimenTypes.puce'), phlebotome: t('specimenTypes.phlebotome'), culicoide: t('specimenTypes.culicoide'), autre: t('specimenTypes.autre') });
 
 // Ordre et contenu de référence du filtre de type : `TYPES_VALIDES` côté
 // serveur. Une liste en dur ici (elle valait 'moustique,tique,puce') rendait les
 // autres spécimens introuvables même après leur ajout côté API.
-const TOUS_TYPES = ['moustique', 'tique', 'puce', 'autre'];
+const TOUS_TYPES = ['moustique', 'tique', 'puce', 'phlebotome', 'culicoide', 'autre'];
 
 // Libellé d'un nœud taxonomique dans le sélecteur : « [espece] Aedes aegypti ».
 // Le nom passe par `taxoLabel`, qui remonte au rang `genre` — un `parent.nom`
@@ -168,6 +170,9 @@ const getResultColumns = (t) => {
     render: (s) => {
       if (s._type === 'tique')     return s.gorge && s.gorge !== 'NC' ? formatGorgementTique(s.gorge) : null;
       if (s._type === 'moustique') return s.repasSang && s.repasSang !== 'NC' ? formatGorgement(s.repasSang) : null;
+      // Phlébotomes : état abdominal (femelles), qui tient la même place.
+      if (s._type === 'phlebotome') return libelleEtatAbdominal(t, s.etatAbdominal);
+      if (s._type === 'culicoide')  return libelleStatutAbdominal(t, s.statutAbdominal);
       return null;
     },
   },

@@ -11,7 +11,7 @@
 const { z } = require('zod');
 
 const NIVEAUX = ['ordre', 'famille', 'sous_famille', 'genre', 'sous_genre', 'complexe', 'espece', 'sous_espece'];
-const TYPES   = ['moustique', 'tique', 'puce', 'autre'];
+const TYPES   = ['moustique', 'tique', 'puce', 'phlebotome', 'culicoide', 'autre'];
 
 // parentId / annee arrivent souvent en chaîne vide depuis un formulaire :
 // on la traite comme "pas de valeur" (null), MAIS on laisse `undefined`

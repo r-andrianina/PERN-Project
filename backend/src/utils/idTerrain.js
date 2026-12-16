@@ -29,15 +29,17 @@ async function nextCounter(localiteId, code) {
   const ids = methodes.map((x) => x.id);
 
   // Récupère tous les idTerrain existants sur cette localité
-  const [m, t, p, a] = await Promise.all([
+  const [m, t, p, ph, cu, a] = await Promise.all([
     prisma.moustique.findMany     ({ where: { methodeId: { in: ids } }, select: { idTerrain: true } }),
     prisma.tique.findMany         ({ where: { methodeId: { in: ids } }, select: { idTerrain: true } }),
     prisma.puce.findMany          ({ where: { methodeId: { in: ids } }, select: { idTerrain: true } }),
+    prisma.phlebotome.findMany    ({ where: { methodeId: { in: ids } }, select: { idTerrain: true } }),
+    prisma.culicoide.findMany     ({ where: { methodeId: { in: ids } }, select: { idTerrain: true } }),
     prisma.autreSpecimen.findMany ({ where: { methodeId: { in: ids } }, select: { idTerrain: true } }),
   ]);
 
   const re = new RegExp(`^${code}_(\\d+)$`);
-  const maxN = [...m, ...t, ...p, ...a]
+  const maxN = [...m, ...t, ...p, ...ph, ...cu, ...a]
     .map((x) => x.idTerrain)
     .filter(Boolean)
     .map((id) => { const mm = id.match(re); return mm ? parseInt(mm[1]) : 0; })
@@ -88,13 +90,15 @@ async function generateMany(methodeId, count) {
 async function isIdTerrainUnique(value, localiteId, ignoreType = null, ignoreId = null) {
   if (!value) return true;
   const where = { idTerrain: value, localiteId };
-  const [m, t, p, a] = await Promise.all([
+  const [m, t, p, ph, cu, a] = await Promise.all([
     prisma.moustique.findFirst    ({ where: ignoreType === 'moustique'    ? { ...where, NOT: { id: ignoreId } } : where }),
     prisma.tique.findFirst        ({ where: ignoreType === 'tique'        ? { ...where, NOT: { id: ignoreId } } : where }),
     prisma.puce.findFirst         ({ where: ignoreType === 'puce'         ? { ...where, NOT: { id: ignoreId } } : where }),
+    prisma.phlebotome.findFirst   ({ where: ignoreType === 'phlebotome'   ? { ...where, NOT: { id: ignoreId } } : where }),
+    prisma.culicoide.findFirst    ({ where: ignoreType === 'culicoide'    ? { ...where, NOT: { id: ignoreId } } : where }),
     prisma.autreSpecimen.findFirst({ where: ignoreType === 'autreSpecimen'? { ...where, NOT: { id: ignoreId } } : where }),
   ]);
-  return !m && !t && !p && !a;
+  return !m && !t && !p && !ph && !cu && !a;
 }
 
 /**

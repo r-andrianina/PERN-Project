@@ -11,6 +11,8 @@ const ICONS = {
   moustique: '/icons/mosquito.png',
   tique:     '/icons/tick.png',
   puce:      '/icons/flea.png',
+  phlebotome: '/icons/sandfly.svg',
+  culicoide:  '/icons/culicoides.svg',
 };
 
 // Icône SVG générique pour les types sans image PNG

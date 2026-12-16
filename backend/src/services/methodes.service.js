@@ -35,7 +35,7 @@ const list = async ({ localiteId, typeMethodeId, search, pourSpecimen } = {}, us
   filtrerMethodes(where, pourSpecimen);
   return prisma.methodeCollecte.findMany({
     where,
-    include: { ...INCLUDE_REFS, _count: { select: { moustiques: true, tiques: true, puces: true } } },
+    include: { ...INCLUDE_REFS, _count: { select: { moustiques: true, tiques: true, puces: true, phlebotomes: true, culicoides: true } } },
     orderBy: { createdAt: 'desc' },
   });
 };
@@ -53,7 +53,9 @@ const getById = async (id, user) => {
       moustiques: { select: { id: true, nombre: true, sexe: true, taxonomieId: true } },
       tiques:     { select: { id: true, nombre: true, sexe: true, taxonomieId: true } },
       puces:      { select: { id: true, nombre: true, sexe: true, taxonomieId: true } },
-      _count:     { select: { moustiques: true, tiques: true, puces: true } },
+      phlebotomes: { select: { id: true, nombre: true, sexe: true, taxonomieId: true } },
+      culicoides:  { select: { id: true, nombre: true, sexe: true, taxonomieId: true } },
+      _count:     { select: { moustiques: true, tiques: true, puces: true, phlebotomes: true, culicoides: true } },
     },
   });
   if (!methode) throw AppError.notFound('Méthode introuvable');
@@ -117,7 +119,7 @@ const update = async (id, data, user) => {
 
   return prisma.methodeCollecte.update({
     where: { id }, data: patch,
-    include: { ...INCLUDE_REFS, _count: { select: { moustiques: true, tiques: true, puces: true } } },
+    include: { ...INCLUDE_REFS, _count: { select: { moustiques: true, tiques: true, puces: true, phlebotomes: true, culicoides: true } } },
   });
 };
 
@@ -125,7 +127,7 @@ const remove = async (id, user) => {
   const methode = await prisma.methodeCollecte.findUnique({
     where: { id },
     include: {
-      _count: { select: { moustiques: true, tiques: true, puces: true } },
+      _count: { select: { moustiques: true, tiques: true, puces: true, phlebotomes: true, culicoides: true } },
       localite: { select: { mission: { select: { projetId: true } } } },
     },
   });
@@ -134,7 +136,7 @@ const remove = async (id, user) => {
     const ids = await getAccessibleProjetIds(user.id, user.role);
     assertProjetAccessible(methode.localite.mission.projetId, ids);
   }
-  const total = methode._count.moustiques + methode._count.tiques + methode._count.puces;
+  const total = methode._count.moustiques + methode._count.tiques + methode._count.puces + methode._count.phlebotomes + methode._count.culicoides;
   if (total > 0) throw AppError.conflict(`Impossible — ${total} spécimen(s) liés à cette méthode.`);
   await prisma.methodeCollecte.delete({ where: { id } });
 };

@@ -38,8 +38,12 @@ const TiqueDetail         = lazy(() => import('../pages/specimens/TiqueDetail'))
 const PucesPage           = lazy(() => import('../pages/specimens/PucesPage'));
 const NouveauPuce         = lazy(() => import('../pages/specimens/NouveauPuce'));
 const PuceDetail          = lazy(() => import('../pages/specimens/PuceDetail'));
-const AutresSpecimensPage = lazy(() => import('../pages/specimens/AutresSpecimensPage'));
-const NouvelAutreSpecimen = lazy(() => import('../pages/specimens/NouvelAutreSpecimen'));
+const PhlebotomesPage     = lazy(() => import('../pages/specimens/PhlebotomesPage'));
+const NouveauPhlebotome   = lazy(() => import('../pages/specimens/NouveauPhlebotome'));
+const PhlebotomeDetail    = lazy(() => import('../pages/specimens/PhlebotomeDetail'));
+const CulicoidesPage      = lazy(() => import('../pages/specimens/CulicoidesPage'));
+const NouveauCulicoide    = lazy(() => import('../pages/specimens/NouveauCulicoide'));
+const CulicoideDetail     = lazy(() => import('../pages/specimens/CulicoideDetail'));
 const AutreSpecimenDetail = lazy(() => import('../pages/specimens/AutreSpecimenDetail'));
 const LaboPage            = lazy(() => import('../pages/labo/LaboPage'));
 const NouvelleManipulation = lazy(() => import('../pages/labo/NouvelleManipulation'));
@@ -145,8 +149,16 @@ const router = createBrowserRouter([
       { path: 'specimens/puces',              element: <Suspense fallback={<PageLoader />}><PucesPage /></Suspense> },
       { path: 'specimens/puces/nouveau',      element: <PermissionRoute permission="specimens.saisir"><Suspense fallback={<PageLoader />}><NouveauPuce /></Suspense></PermissionRoute> },
       { path: 'specimens/puces/:id',          element: <Suspense fallback={<PageLoader />}><PuceDetail /></Suspense> },
-      { path: 'specimens/autres',             element: <Suspense fallback={<PageLoader />}><AutresSpecimensPage /></Suspense> },
-      { path: 'specimens/autres/nouveau',     element: <PermissionRoute permission="specimens.saisir"><Suspense fallback={<PageLoader />}><NouvelAutreSpecimen /></Suspense></PermissionRoute> },
+      { path: 'specimens/phlebotomes',         element: <Suspense fallback={<PageLoader />}><PhlebotomesPage /></Suspense> },
+      { path: 'specimens/phlebotomes/nouveau', element: <PermissionRoute permission="specimens.saisir"><Suspense fallback={<PageLoader />}><NouveauPhlebotome /></Suspense></PermissionRoute> },
+      { path: 'specimens/phlebotomes/:id',     element: <Suspense fallback={<PageLoader />}><PhlebotomeDetail /></Suspense> },
+      { path: 'specimens/culicoides',          element: <Suspense fallback={<PageLoader />}><CulicoidesPage /></Suspense> },
+      { path: 'specimens/culicoides/nouveau',  element: <PermissionRoute permission="specimens.saisir"><Suspense fallback={<PageLoader />}><NouveauCulicoide /></Suspense></PermissionRoute> },
+      { path: 'specimens/culicoides/:id',      element: <Suspense fallback={<PageLoader />}><CulicoideDetail /></Suspense> },
+      // « Autres spécimens » générique désactivé le 2026-12-04 : chaque groupe a
+      // son écran. Liste et création redirigées ; la fiche détail reste joignable.
+      { path: 'specimens/autres',             element: <Navigate to="/specimens/phlebotomes" replace /> },
+      { path: 'specimens/autres/nouveau',     element: <Navigate to="/specimens/phlebotomes/nouveau" replace /> },
       { path: 'specimens/autres/:id',         element: <Suspense fallback={<PageLoader />}><AutreSpecimenDetail /></Suspense> },
 
       // Laboratoire

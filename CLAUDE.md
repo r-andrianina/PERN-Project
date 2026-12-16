@@ -41,10 +41,12 @@ npm run preview             # Preview production build
 The core domain follows a strict containment chain:
 
 ```
-Projet → Mission → Localité → MethodeCollecte → Specimen (Moustique | Tique | Puce)
+Projet → Mission → Localité → MethodeCollecte → Specimen (Moustique | Tique | Puce | Phlebotome | Culicoide)
 ```
 
 Specimens are always linked to a `MethodeCollecte`, never directly to a Localité or Mission. Hôtes (host animals) are linked to `MethodeCollecte` as well, and tiques/puces can optionally reference a Hôte.
+
+**Phlébotomes (since 2026-12-04)** have their own table (`phlebotomes`, modelled on `puces`, no host) with `etatAbdominal` (enum, females only — refused for males, also on update by a middleware in `phlebotomes.routes.js`) and `montage` (slide-mounted). They are a full specimen type everywhere the others are: `TypeSpecimenTaxon.phlebotome` (taxonomy, `specimensAutorises`, lab/pool `specimenType`), dashboard, map, exploration, containers, idTerrain uniqueness. The dictionary has a dedicated branch Diptera › Psychodidae › Phlebotominae (type `phlebotome`), split from Psychodidae (`autre`) by migration `20261204101000_phlebotomes`; moth-fly genera (Psychoda, Brunettia, Telmatoscopus, Ulomyia, Oligodontomyia) stay `autre` (`utils/taxonomyType.js`). **Culicoides (same day)** follow the exact same pattern: table `culicoides` (model `Culicoide`, type `culicoide`), `statutAbdominal` (Dyce: nullipare/pare/gorgee/gravide, females only) + `montage`; dictionary branch Diptera › Ceratopogonidae › Ceratopogoninae › *Culicoides* (migration `20261204111000_culicoides`), the other 18 Ceratopogonidae genera stay `autre`. **Adding another specimen type** means touching every list of types — grep for `culicoide` to find them all (~40 files). The generic « Autres spécimens » screens are disabled (nav entry removed, list/new routes redirect; detail still reachable).
 
 **Taxonomy levels** (`NiveauTaxonomique`): ordre › famille › sous_famille › genre › sous_genre › **complexe** › espece › sous_espece. `complexe` (since 2026-12-04) holds sibling species morphology cannot separate (An. gambiae s.l.). A specimen on a complexe displays « s.l. », the nominal species inside it « s.s. », a genus-only identification « sp. » — one rule, mirrored in `backend/src/utils/taxonomyResolve.js` (`decomposeTaxon`) and `frontend/src/utils/taxoLabel.js`. Import: a plain name or « s.l. » resolves to the complex when one exists, « s.s. » to the species (`resoudreEspeceOuComplexe`). Any include that must reach the genus needs 4 parent levels (`TAXONOMIE_INCLUDE`).
 
@@ -107,7 +109,7 @@ Specimens are always linked to a `MethodeCollecte`, never directly to a Localit�
 
 **Key shared components**:
 - `MapPicker` — Leaflet map for picking GPS coordinates on locality/method forms
-- `ContainerSelector` — box (9×9 tubes) / plate (96 wells) picker with position grid, used by every specimen form. (`BoiteTubes`/`PlaquePuits`, its predecessors, were deleted on 2026-12-03: nothing had imported them since the containers rework.)
+- `ContainerSelector` — box (9×9 tubes) / plate (96 wells) picker with position grid, used by every specimen form. Only mosquitoes may go in a plate: tiques, puces, phlébotomes and Culicoides are restricted to boxes (`types={['BOITE']}` on the form + `containerTypes: ['BOITE']` in the controller config, enforced on create and update). (`BoiteTubes`/`PlaquePuits`, its predecessors, were deleted on 2026-12-03: nothing had imported them since the containers rework.)
 - `FormField` — labeled input wrapper
 
 ### Environment

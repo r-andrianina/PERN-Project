@@ -7,7 +7,7 @@ const optStr   = (max = 500) => z.string().max(max).optional().nullable();
 const optDate  = z.string().datetime({ offset: true }).optional().nullable();
 const optBool  = z.boolean().optional().nullable();
 
-const SPECIMEN_TYPES = ['moustique', 'tique', 'puce', 'autre'];
+const SPECIMEN_TYPES = ['moustique', 'tique', 'puce', 'phlebotome', 'culicoide', 'autre'];
 
 const TYPE_MANIPULATION = [
   'identification_morpho', 'broyage_pool', 'dessication', 'extraction',

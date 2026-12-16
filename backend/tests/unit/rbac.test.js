@@ -37,7 +37,7 @@ describe('config/rbac', () => {
 
   it('l\'accès par défaut exclut « autre »', () => {
     expect(DEFAULT_SPECIMEN_ACCESS).not.toContain('autre');
-    expect(DEFAULT_SPECIMEN_ACCESS).toEqual(['moustique', 'tique', 'puce']);
+    expect(DEFAULT_SPECIMEN_ACCESS).toEqual(['moustique', 'tique', 'puce', 'phlebotome', 'culicoide']);
   });
 });
 

@@ -7,6 +7,6 @@ module.exports = createReferentielController({
   fields:   ['nom', 'description', 'temperature'],
   required: ['nom'],
   uniqueField: 'nom',
-  relationsCount: { moustiques: true, tiques: true, puces: true },
+  relationsCount: { moustiques: true, tiques: true, puces: true, phlebotomes: true, culicoides: true },
   label: 'Solution de conservation',
 });

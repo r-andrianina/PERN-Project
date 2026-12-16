@@ -15,6 +15,9 @@ export const STADE_OPTIONS_MOUSTIQUE = ['A', 'N', 'L', 'E'].map(option);
 export const STADE_OPTIONS_TIQUE = ['A', 'N', 'L'].map(option);
 
 export const STADE_OPTIONS_PUCE = STADE_OPTIONS_MOUSTIQUE;
+// Phlébotomes : holométaboles comme les moustiques (œuf, larve, nymphe, adulte).
+export const STADE_OPTIONS_PHLEBOTOME = STADE_OPTIONS_MOUSTIQUE;
+export const STADE_OPTIONS_CULICOIDE  = STADE_OPTIONS_MOUSTIQUE;
 
 export function formatStade(code) {
   return (CODES.includes(code) ? STADE_LABELS[code] : undefined) ?? code ?? '—';

@@ -2,7 +2,7 @@ const { z } = require('zod');
 
 const intId = z.coerce.number().int().positive();
 
-const SPECIMEN_TYPES = ['moustique', 'tique', 'puce', 'autre'];
+const SPECIMEN_TYPES = ['moustique', 'tique', 'puce', 'phlebotome', 'culicoide', 'autre'];
 
 const poolMembre = z.object({
   specimenType: z.enum(SPECIMEN_TYPES),

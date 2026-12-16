@@ -41,7 +41,7 @@ describe('schemas/auth', () => {
       expect(r.success).toBe(true);
       expect(r.data.role).toBe('lecteur');
       expect(r.data.actif).toBe(true);
-      expect(r.data.specimensAutorises).toEqual(['moustique', 'tique', 'puce']);
+      expect(r.data.specimensAutorises).toEqual(['moustique', 'tique', 'puce', 'phlebotome', 'culicoide']);
     });
     it('rejette un rôle inconnu', () => {
       expect(schema.createUser.safeParse({ nom: 'A', prenom: 'B', email: 'a@b.co', password: VALID_PW, role: 'root' }).success).toBe(false);

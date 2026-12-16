@@ -107,7 +107,64 @@ const updatePuce = createPuce
   .extend({ sexe: sexeEnumOpt, nombre: nombreOpt })
   .refine((d) => Object.keys(d).length > 0, { message: 'Aucune modification fournie' });
 
+// ── Phlébotome (table propre depuis le 2026-12-04) ────────────
+// Aspect de l'abdomen d'une femelle (enum EtatAbdominal du schéma Prisma).
+const ETAT_ABDOMINAL = ['a_jeun', 'gorge', 'semi_gravide', 'gravide'];
+const etatAbdominal  = z.enum(ETAT_ABDOMINAL).optional().nullable();
+
+const champsPhlebotome = {
+  methodeId:     intId,
+  taxonomieId:   intId,
+  idTerrain,
+  nombre:        z.coerce.number().int().positive().default(1),
+  sexe:          sexeEnum,
+  stade:         stadeStr,
+  etatAbdominal,
+  montage:       z.boolean().optional().nullable(),
+  solutionId:    optIntId,
+  containerId:   optIntId,
+  position:      z.string().max(10).optional().nullable(),
+  insertMode,
+  dateCollecte:  dateStr,
+  notes:         z.string().max(5000).optional().nullable(),
+};
+
+// L'état abdominal n'a de sens que pour une femelle. Pour une MISE À JOUR,
+// la règle se vérifie contre la fiche existante (cf. phlebotomes.routes.js).
+const MSG_ETAT_MALE = "L'état abdominal ne concerne que les femelles";
+const createPhlebotome = z.object(champsPhlebotome)
+  .refine((d) => !(d.sexe === 'M' && d.etatAbdominal), { message: MSG_ETAT_MALE, path: ['etatAbdominal'] });
+
+const updatePhlebotome = z.object(champsPhlebotome)
+  .omit({ methodeId: true, insertMode: true })
+  .partial()
+  .extend({ sexe: sexeEnumOpt, nombre: nombreOpt })
+  .refine((d) => Object.keys(d).length > 0, { message: 'Aucune modification fournie' });
+
+// ── Culicoides (table propre depuis le 2026-12-04) ────────────
+// Statut abdominal d'une femelle, classification de Dyce (1969) — enum
+// StatutAbdominalCulicoide du schéma Prisma.
+const STATUT_ABDOMINAL_CULICOIDE = ['nullipare', 'pare', 'gorgee', 'gravide'];
+const MSG_STATUT_MALE = 'Le statut abdominal ne concerne que les femelles';
+
+const { etatAbdominal: _etat, ...champsCommuns } = champsPhlebotome;
+const champsCulicoide = {
+  ...champsCommuns,
+  statutAbdominal: z.enum(STATUT_ABDOMINAL_CULICOIDE).optional().nullable(),
+};
+
+const createCulicoide = z.object(champsCulicoide)
+  .refine((d) => !(d.sexe === 'M' && d.statutAbdominal), { message: MSG_STATUT_MALE, path: ['statutAbdominal'] });
+
+const updateCulicoide = z.object(champsCulicoide)
+  .omit({ methodeId: true, insertMode: true })
+  .partial()
+  .extend({ sexe: sexeEnumOpt, nombre: nombreOpt })
+  .refine((d) => Object.keys(d).length > 0, { message: 'Aucune modification fournie' });
+
 module.exports = {
   createMoustique, updateMoustique, createTique, updateTique, createPuce, updatePuce,
+  createPhlebotome, updatePhlebotome, ETAT_ABDOMINAL, MSG_ETAT_MALE,
+  createCulicoide, updateCulicoide, STATUT_ABDOMINAL_CULICOIDE, MSG_STATUT_MALE,
   STATUT_SANGUIN, STATUT_SANGUIN_MOUSTIQUE, GORGEMENT_TIQUE, TRANCHE_HORAIRE,
 };

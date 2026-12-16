@@ -63,6 +63,8 @@ const getTypes = (t) => [
   { value: 'moustique', label: t('specimenTypes.moustique') },
   { value: 'tique',     label: t('specimenTypes.tique') },
   { value: 'puce',      label: t('specimenTypes.puce') },
+  { value: 'phlebotome', label: t('specimenTypes.phlebotome') },
+  { value: 'culicoide',  label: t('specimenTypes.culicoide') },
   { value: 'autre',     label: t('specimenTypes.autre') },
 ];
 
@@ -70,6 +72,8 @@ const TYPE_COLOR = {
   moustique: 'bg-specimen-moustique/10 text-specimen-moustique border-emerald-100',
   tique:     'bg-specimen-tique/10 text-specimen-tique border-rose-100',
   puce:      'bg-specimen-puce/10 text-specimen-puce border-amber-100',
+  phlebotome: 'bg-specimen-phlebotome/10 text-specimen-phlebotome border-sky-100',
+  culicoide:  'bg-specimen-culicoide/10 text-specimen-culicoide border-fuchsia-100',
   autre:     'bg-specimen-autre/10 text-specimen-autre border-indigo-100',
 };
 

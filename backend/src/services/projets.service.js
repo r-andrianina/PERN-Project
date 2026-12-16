@@ -131,14 +131,16 @@ const getStats = async (id, user) => {
     if (!isMembre) throw AppError.forbidden('Accès refusé — vous n\'êtes pas membre de ce projet');
   }
   const where = { methode: { localite: { mission: { projetId: id } } } };
-  const [moustiques, tiques, puces] = await Promise.all([
+  const [moustiques, tiques, puces, phlebotomes, culicoides] = await Promise.all([
     prisma.moustique.count({ where }),
     prisma.tique.count({ where }),
     prisma.puce.count({ where }),
+    prisma.phlebotome.count({ where }),
+    prisma.culicoide.count({ where }),
   ]);
   return {
-    parType: { moustique: moustiques, tique: tiques, puce: puces },
-    total:   moustiques + tiques + puces,
+    parType: { moustique: moustiques, tique: tiques, puce: puces, phlebotome: phlebotomes, culicoide: culicoides },
+    total:   moustiques + tiques + puces + phlebotomes + culicoides,
   };
 };
 

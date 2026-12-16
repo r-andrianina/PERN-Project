@@ -13,7 +13,7 @@ import { canBypass, peut } from '../lib/roles';
 import SpecimenIcon from './SpecimenIcon';
 import { taxoLabel } from '../utils/taxoLabel';
 
-const TYPE_TONE  = { moustique: '#1D9E75',   tique: '#f59e0b', puce: '#ef4444' };
+const TYPE_TONE  = { moustique: '#1D9E75',   tique: '#f59e0b', puce: '#ef4444', phlebotome: '#0ea5e9', culicoide: '#d946ef' };
 
 // Surligne toutes les occurrences de `query` dans `text` (insensible à la casse).
 // Utilise split avec groupe capturant : les indices impairs sont les segments concordants.
@@ -164,7 +164,7 @@ export default function GlobalSearch() {
     setLoading(true);
     setSearchError(false);
     try {
-      const autorises = canBypass(user?.role) ? ['moustique','tique','puce'] : (user?.specimensAutorises || []);
+      const autorises = canBypass(user?.role) ? ['moustique','tique','puce','phlebotome','culicoide'] : (user?.specimensAutorises || []);
       const wantSpecimens = (scope === 'all' || scope === 'specimens') && peut(user?.role, 'donnees.explorer');
       const wantMissions  = scope === 'all' || scope === 'missions';
       const wantProjets   = scope === 'all' || scope === 'projets';

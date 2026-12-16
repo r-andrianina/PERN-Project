@@ -34,7 +34,7 @@ function derniersMois(n = 6) {
 // GET /api/v1/dashboard/stats
 const getStats = async (req, res) => {
   const autorises = BYPASS_ROLES.includes(req.user.role)
-    ? ['moustique', 'tique', 'puce']
+    ? ['moustique', 'tique', 'puce', 'phlebotome', 'culicoide']
     : (req.user.specimensAutorises || []);
 
   // Cloisonnement par projet (2026-09-16).
@@ -72,6 +72,8 @@ const getStats = async (req, res) => {
     aggMoustiques,
     aggTiques,
     aggPuces,
+    aggPhlebotomes,
+    aggCulicoides,
     missionsRecentes,
   ] = await Promise.all([
     prisma.projet.count({ where: scopeProjet }),
@@ -84,6 +86,12 @@ const getStats = async (req, res) => {
       : null,
     autorises.includes('puce')
       ? prisma.puce.aggregate({ _sum: { nombre: true }, where: scopeSpec })
+      : null,
+    autorises.includes('phlebotome')
+      ? prisma.phlebotome.aggregate({ _sum: { nombre: true }, where: scopeSpec })
+      : null,
+    autorises.includes('culicoide')
+      ? prisma.culicoide.aggregate({ _sum: { nombre: true }, where: scopeSpec })
       : null,
     prisma.mission.findMany({
       where:   scopeMission,
@@ -103,6 +111,8 @@ const getStats = async (req, res) => {
     moustiques: autorises.includes('moustique') ? Number(aggMoustiques._sum.nombre ?? 0) : null,
     tiques:     autorises.includes('tique')     ? Number(aggTiques._sum.nombre     ?? 0) : null,
     puces:      autorises.includes('puce')      ? Number(aggPuces._sum.nombre      ?? 0) : null,
+    phlebotomes: autorises.includes('phlebotome') ? Number(aggPhlebotomes._sum.nombre ?? 0) : null,
+    culicoides:  autorises.includes('culicoide')  ? Number(aggCulicoides._sum.nombre  ?? 0) : null,
   };
 
   if (autorises.length === 0) {
@@ -149,6 +159,30 @@ const getStats = async (req, res) => {
         ${filtreProjetSql}
         GROUP BY 1
       `.then(rows => ({ type: 'puce', rows }))
+    );
+  }
+  if (autorises.includes('phlebotome')) {
+    rawQueries.push(
+      prisma.$queryRaw`
+        SELECT TO_CHAR(DATE_TRUNC('month', COALESCE(date_collecte, created_at)), 'YYYY-MM') AS mois,
+               COALESCE(SUM(nombre), 0)::int AS total
+        FROM phlebotomes
+        WHERE COALESCE(date_collecte, created_at) >= ${dateMin}
+        ${filtreProjetSql}
+        GROUP BY 1
+      `.then(rows => ({ type: 'phlebotome', rows }))
+    );
+  }
+  if (autorises.includes('culicoide')) {
+    rawQueries.push(
+      prisma.$queryRaw`
+        SELECT TO_CHAR(DATE_TRUNC('month', COALESCE(date_collecte, created_at)), 'YYYY-MM') AS mois,
+               COALESCE(SUM(nombre), 0)::int AS total
+        FROM culicoides
+        WHERE COALESCE(date_collecte, created_at) >= ${dateMin}
+        ${filtreProjetSql}
+        GROUP BY 1
+      `.then(rows => ({ type: 'culicoide', rows }))
     );
   }
 
@@ -204,6 +238,28 @@ const getStats = async (req, res) => {
       }).then(rows => rows.map(r => ({ taxonomieId: r.taxonomieId, total: r._sum.nombre || 0, type: 'puce' })))
     );
   }
+  if (autorises.includes('phlebotome')) {
+    topQueries.push(
+      prisma.phlebotome.groupBy({
+        by: ['taxonomieId'],
+        where: scopeSpec,
+        _sum: { nombre: true },
+        orderBy: { _sum: { nombre: 'desc' } },
+        take: 5,
+      }).then(rows => rows.map(r => ({ taxonomieId: r.taxonomieId, total: r._sum.nombre || 0, type: 'phlebotome' })))
+    );
+  }
+  if (autorises.includes('culicoide')) {
+    topQueries.push(
+      prisma.culicoide.groupBy({
+        by: ['taxonomieId'],
+        where: scopeSpec,
+        _sum: { nombre: true },
+        orderBy: { _sum: { nombre: 'desc' } },
+        take: 5,
+      }).then(rows => rows.map(r => ({ taxonomieId: r.taxonomieId, total: r._sum.nombre || 0, type: 'culicoide' })))
+    );
+  }
 
   const topRaw = (await Promise.all(topQueries)).flat();
 
@@ -240,7 +296,7 @@ const getStats = async (req, res) => {
 // GET /api/v1/dashboard/admin-stats  (admin uniquement)
 // Métriques d'usage par utilisateur + totaux globaux.
 const getAdminStats = async (req, res) => {
-  const SPECIMEN_ENTITIES = ['Moustique', 'Tique', 'Puce'];
+  const SPECIMEN_ENTITIES = ['Moustique', 'Tique', 'Puce', 'Phlebotome', 'Culicoide'];
   const now       = new Date();
   const debut7j   = new Date(now - 7  * 86400000);
   const debut30j  = new Date(now - 30 * 86400000);
@@ -248,7 +304,7 @@ const getAdminStats = async (req, res) => {
 
   const [
     saisies7j, saisies30j, derniereAction,
-    totalMoustiques, totalTiques, totalPuces,
+    totalMoustiques, totalTiques, totalPuces, totalPhlebotomes, totalCulicoides,
     nbAujourdHui, nbSemaine, nbMois,
   ] = await Promise.all([
     // Créations de spécimens par userId sur 7j
@@ -273,6 +329,8 @@ const getAdminStats = async (req, res) => {
     prisma.moustique.aggregate({ _sum: { nombre: true } }),
     prisma.tique.aggregate({ _sum:    { nombre: true } }),
     prisma.puce.aggregate({ _sum:     { nombre: true } }),
+    prisma.phlebotome.aggregate({ _sum: { nombre: true } }),
+    prisma.culicoide.aggregate({ _sum: { nombre: true } }),
     // Spécimens créés aujourd'hui / semaine / mois (audit_logs)
     prisma.auditLog.count({ where: { action: 'CREATE', entity: { in: SPECIMEN_ENTITIES }, createdAt: { gte: debutJour } } }),
     prisma.auditLog.count({ where: { action: 'CREATE', entity: { in: SPECIMEN_ENTITIES }, createdAt: { gte: debut7j  } } }),
@@ -311,6 +369,8 @@ const getAdminStats = async (req, res) => {
       moustique: Number(totalMoustiques._sum.nombre ?? 0),
       tique:     Number(totalTiques._sum.nombre     ?? 0),
       puce:      Number(totalPuces._sum.nombre      ?? 0),
+      phlebotome: Number(totalPhlebotomes._sum.nombre ?? 0),
+      culicoide:  Number(totalCulicoides._sum.nombre  ?? 0),
     },
     saisiesRecentes: {
       aujourdhui: nbAujourdHui,

@@ -210,6 +210,7 @@ export default function NouveauPuce() {
               setForm((f) => ({ ...f, containerId, position, insertMode }))}
             nombre={parseInt(form.nombre) || 1}
             error={errors.position}
+            types={['BOITE']}
           />
         </div>
 

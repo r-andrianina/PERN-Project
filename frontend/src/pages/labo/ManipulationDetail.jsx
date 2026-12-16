@@ -390,6 +390,8 @@ export default function ManipulationDetail() {
     moustique: t('specimenTypes.moustique'),
     tique:     t('specimenTypes.tique'),
     puce:      t('specimenTypes.puce'),
+    phlebotome: t('specimenTypes.phlebotome'),
+    culicoide:  t('specimenTypes.culicoide'),
     autre:     t('specimenTypes.autre'),
   };
 

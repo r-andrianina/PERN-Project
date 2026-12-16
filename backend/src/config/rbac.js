@@ -35,10 +35,10 @@ const ROLES_ATTRIBUABLES = ['admin', 'chercheur', 'technicien', 'lecteur'];
 const BYPASS_ROLES = ['admin', 'superviseur', 'chercheur'];
 
 // Types de spécimens gérés (specimensAutorises + validation).
-const SPECIMEN_TYPES = ['moustique', 'tique', 'puce', 'autre'];
+const SPECIMEN_TYPES = ['moustique', 'tique', 'puce', 'phlebotome', 'culicoide', 'autre'];
 
 // Accès spécimen par défaut à la création d'un utilisateur.
-const DEFAULT_SPECIMEN_ACCESS = ['moustique', 'tique', 'puce'];
+const DEFAULT_SPECIMEN_ACCESS = ['moustique', 'tique', 'puce', 'phlebotome', 'culicoide'];
 
 const ADMIN   = ['admin'];
 const GESTION = ['admin', 'superviseur', 'chercheur'];
