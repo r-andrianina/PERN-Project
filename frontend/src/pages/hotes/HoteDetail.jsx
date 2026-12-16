@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import {
   PawPrint, Stethoscope, FileText, Bug,
-  Pencil, Trash2, Save, X, MapPin, Beaker, Plus,
+  Pencil, Trash2, Save, X, MapPin, Beaker, Plus, Ruler,
 } from 'lucide-react';
 import api from '../../api/axios';
 import { Card, Badge, Button, PageHeader, Spinner, Select, Breadcrumb } from '../../components/ui';
@@ -64,6 +64,10 @@ function EditSelect({ label, value, onChange, options, disabled }) {
   );
 }
 
+// Biométrie et dissection (2026-12-09) — micromammifères surtout.
+const CHAMPS_BIOMETRIE = ['poidsG', 'teteCorpsMm', 'queueMm', 'oreilleMm', 'pattePosterieure', 'dissection'];
+const UNITE = { poidsG: 'g', teteCorpsMm: 'mm', queueMm: 'mm', oreilleMm: 'mm', pattePosterieure: 'mm' };
+
 export default function HoteDetail() {
   const t = useT();
   const SEXE_LABEL = { M: t('sexe.M'), F: t('sexe.F'), inconnu: t('sexe.inconnu') };
@@ -82,6 +86,7 @@ export default function HoteDetail() {
   const [deleting,   setDeleting]   = useState(false);
   const [editForm,   setEditForm]   = useState({});
   const [tiques,     setTiques]     = useState(null);
+  const [puces,      setPuces]      = useState(null);
 
   useEffect(() => {
     Promise.all([
@@ -101,6 +106,10 @@ export default function HoteDetail() {
     api.get('/tiques', { params: { hoteId: id, limit: 200 } })
       .then((r) => setTiques(r.data.items ?? r.data.tiques ?? []))
       .catch(() => setTiques([]));
+    // Puces : lots importés des fiches de capture (2026-12-09) ou saisis.
+    api.get('/puces', { params: { hoteId: id, limit: 200 } })
+      .then((r) => setPuces(r.data.items ?? r.data.puces ?? []))
+      .catch(() => setPuces([]));
   }, [id]);
 
   const startEdit = () => {
@@ -113,6 +122,7 @@ export default function HoteDetail() {
       etatSante:       h.etatSante    || '',
       vaccination:     h.vaccination  || '',
       notes:           h.notes        || '',
+      ...Object.fromEntries(CHAMPS_BIOMETRIE.map((k) => [k, h[k] ?? ''])),
     });
     setEditing(true);
   };
@@ -128,6 +138,8 @@ export default function HoteDetail() {
         etatSante:       editForm.etatSante    || null,
         vaccination:     editForm.vaccination  || null,
         notes:           editForm.notes        || null,
+        // '' → null côté serveur : une mesure effacée est vidée.
+        ...Object.fromEntries(CHAMPS_BIOMETRIE.map((k) => [k, editForm[k] === '' ? null : editForm[k]])),
       });
       setHote(r.data.hote);
       setEditing(false);
@@ -265,6 +277,77 @@ export default function HoteDetail() {
               </div>
             )}
           </Card>
+
+          {/* Biométrie et dissection */}
+          {(editing || CHAMPS_BIOMETRIE.some((k) => h[k] !== null && h[k] !== undefined && h[k] !== '')) && (
+            <Card>
+              <div className="flex items-center gap-2 mb-4 pb-3 border-b border-border">
+                <Ruler size={15} className="text-info" />
+                <h2 className="text-sm font-semibold text-fg">{t('hoteDetail.biometrie')}</h2>
+              </div>
+              {editing ? (
+                <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
+                  {CHAMPS_BIOMETRIE.map((k) => (
+                    <div key={k} className={k === 'dissection' ? 'col-span-2 md:col-span-1' : ''}>
+                      <label className="text-xs text-fg-subtle font-medium block mb-1">
+                        {t(`hoteDetail.${k}`)}{UNITE[k] ? ` (${UNITE[k]})` : ''}
+                      </label>
+                      <input
+                        type={['pattePosterieure', 'dissection'].includes(k) ? 'text' : 'number'}
+                        min="0" step="any" value={editForm[k]}
+                        onChange={e => setEditForm(f => ({ ...f, [k]: e.target.value }))}
+                        placeholder={k === 'pattePosterieure' ? '35+2' : k === 'dissection' ? 'EX/T:30+10/VS-' : ''}
+                        className="w-full text-sm border border-border rounded-xl px-3 py-2 bg-surface text-fg"
+                      />
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+                  {CHAMPS_BIOMETRIE.filter((k) => h[k] !== null && h[k] !== undefined && h[k] !== '').map((k) => (
+                    <Field key={k} label={t(`hoteDetail.${k}`)}>
+                      <span className={k === 'dissection' ? 'font-mono text-xs' : ''}>
+                        {h[k]}{UNITE[k] ? ` ${UNITE[k]}` : ''}
+                      </span>
+                    </Field>
+                  ))}
+                </div>
+              )}
+            </Card>
+          )}
+
+          {/* Puces prélevées */}
+          {(h._count?.puces > 0) && (
+            <Card>
+              <div className="flex items-center justify-between gap-2 mb-4 pb-3 border-b border-border">
+                <div className="flex items-center gap-2">
+                  <SpecimenIcon type="puce" size={15} />
+                  <h2 className="text-sm font-semibold text-fg">
+                    {interpolate(t('hoteDetail.pucesPrelevees'), { n: (puces ?? []).reduce((n, p) => n + (p.nombre ?? 1), 0) })}
+                  </h2>
+                </div>
+              </div>
+              {puces === null ? (
+                <Spinner.Block height="h-16" />
+              ) : (
+                <ul className="divide-y divide-border -my-1.5">
+                  {puces.map((p) => (
+                    <li key={p.id} className="py-1.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs">
+                      <Link to={`/specimens/puces/${p.id}`} className="font-mono text-primary hover:underline min-w-[5rem]">
+                        {p.idTerrain ?? `#${p.id}`}
+                      </Link>
+                      <span className="italic text-fg">{taxoLabel(p.taxonomie)}</span>
+                      <span className="text-fg-muted">
+                        {[p.stade && formatStade(p.stade), p.sexe !== 'inconnu' && SEXE_LABEL[p.sexe], p.nombre > 1 && `× ${p.nombre}`]
+                          .filter(Boolean).join(' · ')}
+                      </span>
+                      {p.solution?.nom && <Badge size="xs" tone="default">{p.solution.nom}</Badge>}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Card>
+          )}
 
           {/* Tiques prélevées */}
           <Card>

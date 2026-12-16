@@ -37,8 +37,15 @@ const getById = async (id, user) => {
   return hote;
 };
 
+// Biométrie et dissection (2026-12-09) : seules les clés présentes sont
+// recopiées, pour qu'une mise à jour partielle n'efface rien.
+const CHAMPS_BIOMETRIE = ['poidsG', 'teteCorpsMm', 'queueMm', 'oreilleMm', 'pattePosterieure', 'dissection'];
+const champsBiometrie = (d) => Object.fromEntries(
+  CHAMPS_BIOMETRIE.filter((k) => d[k] !== undefined).map((k) => [k, d[k] === '' ? null : d[k]]),
+);
+
 const create = async (data) => {
-  const { methodeId, taxonomieHoteId, idTerrain, especeLocale, age, sexe, etatSante, vaccination, notes } = data;
+  const { methodeId, taxonomieHoteId, idTerrain, especeLocale, age, sexe, etatSante, vaccination, notes, ...mesures } = data;
 
   const [methode, taxo] = await Promise.all([
     prisma.methodeCollecte.findUnique({ where: { id: parseInt(methodeId) } }),
@@ -59,6 +66,7 @@ const create = async (data) => {
       etatSante:       etatSante    || null,
       vaccination:     vaccination  || null,
       notes:           notes        || null,
+      ...champsBiometrie(mesures),
     },
     include: INCLUDE_BASE,
   });
@@ -71,7 +79,7 @@ const update = async (id, data, user) => {
     const ids = await getAccessibleProjetIds(user.id, user.role);
     assertProjetAccessible(current.methode.localite.mission.projetId, ids);
   }
-  const { taxonomieHoteId, idTerrain, especeLocale, age, sexe, etatSante, vaccination, notes } = data;
+  const { taxonomieHoteId, idTerrain, especeLocale, age, sexe, etatSante, vaccination, notes, ...mesures } = data;
   const patch = {};
   if (taxonomieHoteId !== undefined) patch.taxonomieHoteId = parseInt(taxonomieHoteId);
   if (idTerrain       !== undefined) patch.idTerrain       = idTerrain;
@@ -81,6 +89,7 @@ const update = async (id, data, user) => {
   if (etatSante       !== undefined) patch.etatSante       = etatSante;
   if (vaccination     !== undefined) patch.vaccination     = vaccination;
   if (notes           !== undefined) patch.notes           = notes;
+  Object.assign(patch, champsBiometrie(mesures));
   return prisma.hote.update({ where: { id }, data: patch, include: INCLUDE_BASE });
 };
 

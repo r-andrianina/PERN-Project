@@ -17,6 +17,7 @@ export default function PucesPage() {
       videCle="pucesPage.noneYet"
       colonnes={colonnes}
       largeurMin="820px"
+      suppressionGroupee
     />
   );
 }

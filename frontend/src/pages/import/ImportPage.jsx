@@ -18,6 +18,7 @@ import HistoriqueImports from './HistoriqueImports';
 const TEMPLATE_ENDPOINTS = {
   moustique: '/import/template/moustiques',
   tique:     '/import/template/tiques',
+  puce:      '/import/template/puces',
 };
 
 // Doit rester aligné sur MAX_FICHIER_OCTETS (backend/src/utils/excelGuards.js).
@@ -59,7 +60,8 @@ function refuserFichier(file) {
 const getTypes = (t) => [
   { key: 'moustique', label: t('importPage.typeMoustiques'), validateEndpoint: '/import/moustiques/validate', importEndpoint: '/import/moustiques', toFixEndpoint: '/import/moustiques/lignes-a-corriger', available: true },
   { key: 'tique',     label: t('importPage.typeTiques'),     validateEndpoint: '/import/tiques/validate', importEndpoint: '/import/tiques', toFixEndpoint: '/import/tiques/lignes-a-corriger', available: true },
-  { key: 'puce',      label: t('importPage.typePuces'),      validateEndpoint: null, importEndpoint: null, toFixEndpoint: null, available: false },
+  // Puces (2026-12-09) : fiches de capture des rongeurs, un lot de puces par porteur.
+  { key: 'puce',      label: t('importPage.typePuces'),      validateEndpoint: '/import/puces/validate', importEndpoint: '/import/puces', toFixEndpoint: '/import/puces/lignes-a-corriger', available: true },
 ];
 
 function formulaire(file) {
@@ -637,7 +639,10 @@ function PhaseReport({ report, file, onBack, onConfirm, loading, progression, er
 
 // ── Phase 3 — Résultat d'import ──────────────────────────────────
 
-function PhaseResult({ result, reset }) {
+// Liste vers laquelle renvoyer après l'import, selon le type importé.
+const LISTE_APRES_IMPORT = { moustique: '/specimens/moustiques', tique: '/specimens/tiques', puce: '/hotes' };
+
+function PhaseResult({ result, reset, activeType }) {
   const t = useT();
   const codeLabels = getCodeLabels(t);
   const allLogs = result?.logs
@@ -702,6 +707,11 @@ function PhaseResult({ result, reset }) {
                   <PlusCircle size={10} /> {interpolate(t('importPage.hotesCreatedCount'), { n: result.crees.hotes })}
                 </span>
               )}
+              {result.crees?.lotsPuces > 0 && (
+                <span className="flex items-center gap-1 text-xs px-2 py-0.5 rounded-full bg-info/10 text-info font-medium">
+                  <PlusCircle size={10} /> {interpolate(t('importPage.lotsPucesCreatedCount'), { n: result.crees.lotsPuces, puces: result.crees.puces })}
+                </span>
+              )}
               {result.crees?.boites > 0 && (
                 <span className="flex items-center gap-1 text-xs px-2 py-0.5 rounded-full bg-info/10 text-info font-medium">
                   <PlusCircle size={10} /> {interpolate(t('importPage.boitesCreatedCount'), { n: result.crees.boites })}
@@ -745,7 +755,9 @@ function PhaseResult({ result, reset }) {
         <button onClick={reset} className="btn-secondary text-sm">{t('importPage.importAnotherFile')}</button>
         {/* <Link> et non <a> : un href rechargeait toute l'application et
             faisait disparaître le rapport d'import sans retour possible. */}
-        <Link to="/specimens/moustiques" className="btn-primary text-sm">{t('importPage.seeSpecimens')}</Link>
+        <Link to={LISTE_APRES_IMPORT[activeType] ?? '/specimens/moustiques'} className="btn-primary text-sm">
+          {t(activeType === 'puce' ? 'importPage.seeHotes' : 'importPage.seeSpecimens')}
+        </Link>
       </div>
     </Card>
   );
@@ -767,7 +779,11 @@ function Campagnes({ campagnes }) {
           <li key={c.ordreMission} className="px-3 py-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
             <code className="font-mono text-fg">{c.ordreMission}</code>
             <span className="text-fg-subtle">{c.debut === c.fin ? c.debut : `${c.debut} → ${c.fin}`}</span>
-            <span className="text-fg-muted">{interpolate(t('importPage.campagneTubes'), { n: c.tubes })}</span>
+            <span className="text-fg-muted">
+              {c.hotes !== undefined
+                ? interpolate(t('importPage.campagneRongeurs'), { n: c.hotes, porteurs: c.porteurs, puces: c.puces })
+                : interpolate(t('importPage.campagneTubes'), { n: c.tubes })}
+            </span>
             <Badge size="xs" tone={c.existe ? 'default' : 'info'}>
               {t(c.existe ? 'importPage.campagneExiste' : 'importPage.campagneNouvelle')}
             </Badge>
@@ -836,6 +852,29 @@ const getColsTique = (t) => [
   { col: 'Comment',                  champ: t('importPage.colNotes'),        req: false },
 ];
 
+// Fiches de capture des rongeurs (équipe peste) ; aligné sur TEMPLATE_COLUMNS
+// de importPuces.controller.js, `req` sur les colonnes `requis` du service.
+const getColsPuce = (t) => [
+  { col: 'ID.mamm',                     champ: t('importPage.colRongeur'),      req: true  },
+  { col: 'Projet',                      champ: t('importPage.colProjet'),       req: true  },
+  { col: 'Région · District · Commune', champ: t('importPage.colLieu'),         req: false },
+  { col: 'Fokontany',                   champ: t('importPage.colFokontany'),    req: true  },
+  { col: 'Hameau · Sigle.hameau',       champ: t('importPage.colHameau'),       req: false },
+  { col: 'date.dissection',             champ: t('importPage.colDateCollecte'), req: true  },
+  { col: 'nuité',                       champ: t('importPage.colNuit'),         req: false },
+  { col: 'Methode.cap',                 champ: t('importPage.colPiege'),        req: false },
+  { col: 'Endroit.piege',               champ: t('importPage.colIntExt'),       req: false },
+  { col: 'Localisation.piege',          champ: t('importPage.colEmplacement'),  req: false },
+  { col: 'Latitude · Longitude',        champ: t('importPage.colGps'),          req: false },
+  { col: 'Hote · Sexe.rat',             champ: t('importPage.colEspeceHote'),   req: false },
+  { col: 'Poids … Patte.postérieur',    champ: t('importPage.colBiometrie'),    req: false },
+  { col: 'Dissection',                  champ: t('importPage.colDissection'),   req: false },
+  { col: 'Nb.puces.terrain · labo',     champ: t('importPage.colNbPuces'),      req: false },
+  { col: 'conserv.puces',               champ: t('importPage.colSolution'),     req: false },
+  { col: 'Missionnaire',                champ: t('importPage.colMissionnaires'), req: false },
+  { col: 'Observations',                champ: t('importPage.colNotes'),        req: false },
+];
+
 // Colonnes lues mais volontairement absentes de la liste : ce sont des REPLIS
 // d'autres colonnes (COLLECTOR_SAMPLE_ID pour SERIES, OTHER_INFORMATIONS et
 // MISC_METADATA pour REMARKS). Les afficher laisserait croire à des champs
@@ -857,7 +896,8 @@ function ColRow({ col, champ, req }) {
 function Sidebar({ activeType }) {
   const t = useT();
   const tique = activeType === 'tique';
-  const cols = tique ? getColsTique(t) : getCols(t);
+  const puce  = activeType === 'puce';
+  const cols = tique ? getColsTique(t) : puce ? getColsPuce(t) : getCols(t);
   return (
     <aside className="space-y-3 lg:sticky lg:top-4 self-start">
       <Card padding="sm">
@@ -897,7 +937,15 @@ function Sidebar({ activeType }) {
         <p className="text-2xs font-bold text-fg-subtle uppercase tracking-wider mb-2.5 flex items-center gap-1.5">
           <Info size={11} className="text-info" /> {t('importPage.behaviorTitle')}
         </p>
-        {tique ? (
+        {puce ? (
+          <ul className="text-[10.5px] text-fg-muted space-y-1.5 leading-relaxed">
+            <li>• {t('importPage.puceBehaviorCampagne')}</li>
+            <li>• {t('importPage.puceBehaviorLieu')}</li>
+            <li>• {t('importPage.puceBehaviorHote')}</li>
+            <li>• {t('importPage.puceBehaviorLot')}</li>
+            <li>• {t('importPage.puceBehaviorPersonnel')}</li>
+          </ul>
+        ) : tique ? (
           <ul className="text-[10.5px] text-fg-muted space-y-1.5 leading-relaxed">
             <li>• {t('importPage.tiqueBehaviorCampagne')}</li>
             <li>• {t('importPage.tiqueBehaviorLieu')}</li>
@@ -1058,7 +1106,21 @@ export default function ImportPage() {
       />
 
       {/* Prérequis */}
-      {activeType === 'tique' ? (
+      {activeType === 'puce' ? (
+      <Card padding="sm" className="border-warning/30 bg-warning/5">
+        <div className="flex items-start gap-3">
+          <Info size={16} className="text-warning flex-shrink-0 mt-0.5" />
+          <div className="text-xs text-fg-muted space-y-1">
+            <p className="font-semibold text-fg">{t('importPage.prereqTitle')}</p>
+            <ul className="list-disc ml-4 space-y-0.5">
+              <li>{t('importPage.pucePrereqFormat')}</li>
+              <li>{t('importPage.pucePrereqMethode')}</li>
+              <li>{t('importPage.pucePrereqTaxo')}</li>
+            </ul>
+          </div>
+        </div>
+      </Card>
+      ) : activeType === 'tique' ? (
       <Card padding="sm" className="border-warning/30 bg-warning/5">
         <div className="flex items-start gap-3">
           <Info size={16} className="text-warning flex-shrink-0 mt-0.5" />
@@ -1136,7 +1198,7 @@ export default function ImportPage() {
           )}
 
           {phase === 'done' && result && (
-            <PhaseResult result={result} reset={reset} />
+            <PhaseResult result={result} reset={reset} activeType={activeType} />
           )}
 
           {/* Pas pendant le rapport : il pousserait vers le bas les boutons

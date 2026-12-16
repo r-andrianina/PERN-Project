@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate, Link, useSearchParams } from 'react-router-dom';
-import { ChevronLeft, PawPrint, Stethoscope, FileText, Info } from 'lucide-react';
+import { ChevronLeft, PawPrint, Stethoscope, FileText, Info, Ruler } from 'lucide-react';
 import api from '../../api/axios';
 import FormField from '../../components/FormField';
 import IdTerrainField from '../../components/IdTerrainField';
@@ -8,6 +8,12 @@ import MethodeCascade from '../../components/MethodeCascade';
 import { Card } from '../../components/ui';
 import { useFormSubmit, useApiQueries } from '../../hooks';
 import { useT } from '../../lib/i18n';
+
+// Biométrie et dissection (2026-12-09) : [champ, unité, type, exemple].
+const CHAMPS_BIOMETRIE = [
+  ['poidsG', 'g', 'number', ''], ['teteCorpsMm', 'mm', 'number', ''], ['queueMm', 'mm', 'number', ''],
+  ['oreilleMm', 'mm', 'number', ''], ['pattePosterieure', 'mm', 'text', '35+2'], ['dissection', '', 'text', 'EX/T:30+10/VS-'],
+];
 
 export default function NouvelHote() {
   const t = useT();
@@ -31,6 +37,7 @@ export default function NouvelHote() {
       etatSante:       '',
       vaccination:     '',
       notes:           '',
+      ...Object.fromEntries(CHAMPS_BIOMETRIE.map(([k]) => [k, ''])),
     },
     validate: (f) => ({
       methodeId:       !f.methodeId       && t('nouvelHote.methodeRequired'),
@@ -46,6 +53,7 @@ export default function NouvelHote() {
       etatSante:       f.etatSante    || null,
       vaccination:     f.vaccination  || null,
       notes:           f.notes        || null,
+      ...Object.fromEntries(CHAMPS_BIOMETRIE.map(([k]) => [k, f[k] === '' ? null : f[k]])),
     }),
     onSuccess: () => navigate('/hotes'),
   });
@@ -115,6 +123,16 @@ export default function NouvelHote() {
                 <FormField label={t('nouvelHote.vaccination')} name="vaccination" type="textarea"
                   value={form.vaccination} onChange={handleChange}
                   placeholder={t('nouvelHote.vaccinationPlaceholder')} />
+              </div>
+            </div>
+
+            <div className="card p-6">
+              <h2 className="section-title"><Ruler size={17} className="text-info" /> {t('hoteDetail.biometrie')}</h2>
+              <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+                {CHAMPS_BIOMETRIE.map(([k, unite, type, exemple]) => (
+                  <FormField key={k} name={k} type={type} value={form[k]} onChange={handleChange}
+                    label={`${t(`hoteDetail.${k}`)}${unite ? ` (${unite})` : ''}`} placeholder={exemple} />
+                ))}
               </div>
             </div>
 

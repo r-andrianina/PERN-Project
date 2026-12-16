@@ -1003,5 +1003,10 @@ async function importer(req, { force }) {
 module.exports = {
   analyser, importer, colonnesPour,
   COLONNES, ENTITE_AUDIT, HOTE_NON_IDENTIFIE, CODE_METHODE,
+  // Partagés avec l'import des rongeurs et de leurs puces (importPuces.js).
+  outils: {
+    normaliserEntete, texte, decimal, slug, jour, regrouperCampagnes,
+    resoudreTaxoHote, centre, altitudeMoyenne, BORNES_MADAGASCAR,
+  },
   __test__: { normaliserEntete, texte, decimal, normaliserIdTube, regrouperCampagnes, STADES, SEXES, GORGEMENTS, STATUTS, ECART_CAMPAGNE_JOURS },
 };

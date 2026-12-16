@@ -639,6 +639,17 @@ model Hote {
   sexe            Sexe     @default(inconnu)
   etatSante       String?  @map("etat_sante") @db.VarChar(100)
   vaccination     String?  @db.Text
+  // Biométrie et dissection des micromammifères (2026-12-09, fichiers
+  // d'investigation peste). Mesures en grammes et millimètres. La patte
+  // postérieure se note « 35+2 » (pied + griffe) : gardée telle quelle.
+  poidsG           Float?  @map("poids_g")
+  teteCorpsMm      Float?  @map("tete_corps_mm")
+  queueMm          Float?  @map("queue_mm")
+  oreilleMm        Float?  @map("oreille_mm")
+  pattePosterieure String? @map("patte_posterieure") @db.VarChar(20)
+  // Code de dissection tel que noté au labo : « EX/T:30+10/VS- » (mâle),
+  // « M+/V+/L-/C-- » (femelle).
+  dissection       String? @db.VarChar(100)
   notes           String?  @db.Text
   createdAt       DateTime @default(now()) @map("created_at")
 

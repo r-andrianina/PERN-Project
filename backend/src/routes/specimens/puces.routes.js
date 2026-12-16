@@ -44,6 +44,8 @@ router.get('/:id',    asyncHandler(ctrl.getPuce));
 router.post('/',   requirePermission('specimens.saisir'), validate(schema.createPuce), asyncHandler(ctrl.createPuce));
 router.put('/:id', requirePermission('specimens.saisir'), validate(schema.updatePuce), asyncHandler(ctrl.updatePuce));
 router.post('/import', requirePermission('donnees.importer'), annonceLimite, upload.single('file'), asyncHandler(ctrl.importExcel));
+// '/bulk' avant '/:id', sinon « bulk » serait pris pour un identifiant.
+router.delete('/bulk', requirePermission('donnees.supprimer'), asyncHandler(ctrl.bulkDeletePuces));
 router.delete('/:id',  requirePermission('donnees.supprimer'), asyncHandler(ctrl.deletePuce));
 
 module.exports = router;
