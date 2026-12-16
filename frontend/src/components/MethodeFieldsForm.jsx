@@ -3,7 +3,7 @@ import { MapPin, Unlock } from 'lucide-react';
 import FormField from './FormField';
 import MapPicker from './MapPicker';
 import { useApiQuery, useApiQueries } from '../hooks';
-import { useT } from '../lib/i18n';
+import { useT, interpolate } from '../lib/i18n';
 import { normaliserCoord, erreurCoord } from '../lib/coordonnees';
 
 // Palette qualitative fixe — assignation stable par hash du code de type
@@ -27,7 +27,7 @@ const colorForCode = (code) => {
 // Ne gère ni la soumission API ni le chrome de modale — juste les champs.
 //
 // value attendu : { typeMethodeId, numero, typeHabitatId, typeEnvironnementId,
-//                    interieurExterieur, datePose, dateReleve, notes,
+//                    interieurExterieur, dateReleve, notes,
 //                    latitude, longitude, altitudeM }
 // localiteCoords (optionnel) : { latitude, longitude, altitudeM } de la
 //   localité parente, utilisées comme position par défaut de la carte et
@@ -71,6 +71,20 @@ export default function MethodeFieldsForm({ value, onChange, localiteCoords, exc
   ].filter(Boolean).join(' — ') || undefined;
 
   const set = (patch) => onChange(patch);
+
+  // Une seule date se saisit (2026-12-10) : la date de collecte. La pose en
+  // découle côté serveur selon le type (veille pour un piège de nuit).
+  const veille = (() => {
+    if (!value.dateReleve) return null;
+    const d = new Date(`${value.dateReleve.slice(0, 10)}T00:00:00Z`);
+    if (Number.isNaN(d.getTime())) return null;
+    d.setUTCDate(d.getUTCDate() - 1);
+    return d.toLocaleDateString(t('common.locale'), { timeZone: 'UTC', day: 'numeric', month: 'long' });
+  })();
+  const dateHint = !value.dateReleve
+    ? t('methodeForm.dateCollecteVide')
+    : selectedType?.nocturne ? interpolate(t('methodeForm.poseVeille'), { date: veille })
+    : selectedType ? t('methodeForm.poseJourMeme') : undefined;
 
   // Même mécanisme que LocaliteFieldsForm : altitude déduite de la position
   // via l'API d'élévation, silencieusement (l'utilisateur peut corriger à la main).
@@ -183,10 +197,9 @@ export default function MethodeFieldsForm({ value, onChange, localiteCoords, exc
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <FormField label={t('methodeForm.datePose')} name="datePose" type="datetime-local"
-          value={value.datePose} onChange={(e) => set({ datePose: e.target.value })} />
-        <FormField label={t('methodeForm.dateReleve')} name="dateReleve" type="datetime-local"
-          value={value.dateReleve} onChange={(e) => set({ dateReleve: e.target.value })} />
+        <FormField label={t('methodeForm.dateCollecte')} name="dateReleve" type="date"
+          value={value.dateReleve ? value.dateReleve.slice(0, 10) : ''}
+          onChange={(e) => set({ dateReleve: e.target.value })} hint={dateHint} />
       </div>
 
       <FormField label={t('common.notes')} name="notes" type="textarea"

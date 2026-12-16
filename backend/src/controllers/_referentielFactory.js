@@ -22,6 +22,9 @@ function createReferentielController(cfg) {
   const {
     entity, delegate, fields, required = [], relationsCount = {},
     label = 'Élément', uniqueField, searchFields, enrichirListe,
+    // (avant, après) → Promise : effet de bord d'une mise à jour (ex.
+    // recalcul des dates de pose quand un type de méthode change de régime).
+    apresMiseAJour,
   } = cfg;
 
   const M = () => prisma[delegate];
@@ -98,6 +101,7 @@ function createReferentielController(cfg) {
       if (typeof data[k] === 'string') data[k] = data[k].trim();
     }
     const item = await M().update({ where: { id }, data });
+    if (apresMiseAJour) await apresMiseAJour(before, item);
     await logAudit({ req, action: ACTIONS.UPDATE, entity, entityId: id, oldValues: before, newValues: item });
     return res.json({ message: `${label} mis(e) à jour`, item });
   };

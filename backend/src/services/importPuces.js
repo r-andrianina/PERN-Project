@@ -34,6 +34,7 @@ const { buildAuditData, notifierActivite, ACTIONS } = require('../utils/audit');
 const { chargerClasseurUtilisateur, premiereFeuille, assertVolumeTraitable } = require('../utils/excelGuards');
 const { nouveauCollecteur, COL_LIGNE, COL_PROBLEMES } = require('../utils/importLignesACorriger');
 const AppError = require('../utils/AppError');
+const { datePoseDe } = require('../utils/nuitPiege');
 const {
   toDate, projetIdentite, findOrCreateProjet, empreinteFichier,
   decrireImportAnterieur, peutForcerReimport, nouveauJournal, messageErreurBdd,
@@ -224,13 +225,14 @@ async function analyser(req) {
     }),
     prisma.typeMethodeCollecte.findMany({
       where: { code: { in: [CODE_METHODE_DEFAUT, ...new Set(Object.values(PIEGES))] }, actif: true },
-      select: { id: true, code: true },
+      select: { id: true, code: true, nocturne: true },
     }),
   ]);
   if (!ordrePuces) {
     return { refus: { error: `L'ordre « ${ORDRE_PUCES} » (type puce) est absent du dictionnaire : il porte les puces non identifiées.`, colonnes: entete.colonnes } };
   }
   const typeParCode = new Map(typesMethode.map((t) => [t.code, t.id]));
+  const nocturnes   = typesMethode.filter((t) => t.nocturne).map((t) => t.code);
   if (!typeParCode.has(CODE_METHODE_DEFAUT)) {
     return { refus: { error: `Le type de méthode « ${CODE_METHODE_DEFAUT} » (Piège à rongeurs) est absent du référentiel.`, colonnes: entete.colonnes } };
   }
@@ -573,7 +575,7 @@ async function analyser(req) {
     },
   };
 
-  const plan = { lignes: valides, projets, missions, typeParCode, ordrePucesId: ordrePuces.id, liens };
+  const plan = { lignes: valides, projets, missions, typeParCode, nocturnes, ordrePucesId: ordrePuces.id, liens };
   return { rapport, plan, collecteur, wb, ws, hMap: { ...entete.hMap, __position: position } };
 }
 
@@ -600,7 +602,7 @@ function notesLot(l) {
 }
 
 async function ecrire(plan, { req, empreinte, force, debut, total }) {
-  const { lignes, projets, missions, typeParCode, ordrePucesId, liens } = plan;
+  const { lignes, projets, missions, typeParCode, nocturnes, ordrePucesId, liens } = plan;
   const crees = { projets: [], missions: [], localites: [], methodes: 0, hotes: 0, lots: 0, puces: 0, agents: 0 };
   const userId = req.user.id;
 
@@ -696,7 +698,9 @@ async function ecrire(plan, { req, empreinte, force, debut, total }) {
       const m = await tx.methodeCollecte.create({
         data: {
           localiteId: locId, typeMethodeId: typeParCode.get(l0.codeMethode), numero: n,
-          interieurExterieur: l0.endroit, datePose: l0.date, dateReleve: l0.date,
+          interieurExterieur: l0.endroit,
+          // Piège posé le soir, relevé le matin de la date de la fiche.
+          datePose: datePoseDe(l0.date, nocturnes.includes(l0.codeMethode)), dateReleve: l0.date,
           latitude: lat, longitude: lon, altitudeM: altitudeMoyenne(ls), notes: notesMethode(l0),
         },
         select: { id: true },

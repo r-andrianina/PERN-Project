@@ -30,6 +30,7 @@ const { buildAuditData, notifierActivite, ACTIONS } = require('../utils/audit');
 const { chargerClasseurUtilisateur, premiereFeuille, assertVolumeTraitable } = require('../utils/excelGuards');
 const { nouveauCollecteur, COL_LIGNE, COL_PROBLEMES } = require('../utils/importLignesACorriger');
 const AppError = require('../utils/AppError');
+const { datePoseDe } = require('../utils/nuitPiege');
 const {
   toDate, projetIdentite, findOrCreateProjet, empreinteFichier,
   decrireImportAnterieur, peutForcerReimport, nouveauJournal, messageErreurBdd,
@@ -717,7 +718,7 @@ async function analyser(req) {
   }
 
   // Type de méthode « Collecte sur hôte »
-  const typeMethode = await prisma.typeMethodeCollecte.findUnique({ where: { code: CODE_METHODE }, select: { id: true, actif: true } });
+  const typeMethode = await prisma.typeMethodeCollecte.findUnique({ where: { code: CODE_METHODE }, select: { id: true, actif: true, nocturne: true } });
   if (!typeMethode) {
     return { refus: { error: `Le type de méthode « ${CODE_METHODE} » (Collecte sur hôte) est absent du référentiel : ajoutez-le dans le dictionnaire avant d'importer des tiques.`, colonnes: entete.colonnes } };
   }
@@ -748,7 +749,7 @@ async function analyser(req) {
       })),
   };
 
-  const plan = { lignes: valides, projets, missions, boites, typeMethodeId: typeMethode.id, hotesExistants };
+  const plan = { lignes: valides, projets, missions, boites, typeMethodeId: typeMethode.id, typeNocturne: typeMethode.nocturne, hotesExistants };
   return { rapport, plan, collecteur, wb, ws, hMap: { ...entete.hMap, __position: position } };
 }
 
@@ -779,7 +780,7 @@ function notesTique(l) {
  * @returns {{ importes, crees, parMission }}
  */
 async function ecrire(plan, { req, empreinte, force, debut, total }) {
-  const { lignes, projets, missions, boites, typeMethodeId, hotesExistants } = plan;
+  const { lignes, projets, missions, boites, typeMethodeId, typeNocturne, hotesExistants } = plan;
   const crees = { projets: [], missions: [], localites: [], methodes: 0, hotes: 0, boites: 0 };
   const userId = req.user.id;
 
@@ -857,7 +858,7 @@ async function ecrire(plan, { req, empreinte, force, debut, total }) {
       if (!m) {
         const { lat, lon } = centre(ls);
         m = await tx.methodeCollecte.create({
-          data: { ...identite, datePose: ls[0].date, latitude: lat, longitude: lon, altitudeM: altitudeMoyenne(ls) },
+          data: { ...identite, datePose: datePoseDe(ls[0].date, typeNocturne), latitude: lat, longitude: lon, altitudeM: altitudeMoyenne(ls) },
           select: { id: true },
         });
         crees.methodes++;

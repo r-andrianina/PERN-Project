@@ -58,9 +58,9 @@ beforeEach(async () => {
   await resetBase();
   await seedReferentiel();
   await prisma.typeMethodeCollecte.createMany({ data: [
-    { code: 'PIEGE-RG', nom: 'Piège à rongeurs' },
-    { code: 'BTS', nom: 'Piège BTS' },
-    { code: 'SHERMAN', nom: 'Piège Sherman' },
+    { code: 'PIEGE-RG', nom: 'Piège à rongeurs', nocturne: true },
+    { code: 'BTS', nom: 'Piège BTS', nocturne: true },
+    { code: 'SHERMAN', nom: 'Piège Sherman', nocturne: true },
   ] });
   await prisma.solutionConservation.createMany({ data: [{ nom: 'BHI' }, { nom: 'Bocal' }] });
   await prisma.taxonomieSpecimen.create({ data: { niveau: 'ordre', nom: 'Siphonaptera', type: 'puce' } });
@@ -136,6 +136,11 @@ describe('Import', () => {
     // TNK3 et TNK4 : même piège, même nuit → une seule méthode.
     const methodes = await prisma.methodeCollecte.findMany({ include: { typeMethode: true }, orderBy: { id: 'asc' } });
     expect(methodes).toHaveLength(3);
+    // Piège posé le soir, relevé le matin de la date de la fiche (2026-12-10 ;
+    // avant, pose = relève).
+    for (const m of methodes) {
+      expect((m.dateReleve - m.datePose) / 86400000).toBe(1);
+    }
     const tnk2 = await prisma.hote.findUnique({ where: { idTerrain: 'TNK2' }, include: { methode: { include: { typeMethode: true } }, taxonomieHote: true } });
     expect(tnk2.methode.typeMethode.code).toBe('SHERMAN');
     expect(tnk2.methode.interieurExterieur).toBe('exterieur');

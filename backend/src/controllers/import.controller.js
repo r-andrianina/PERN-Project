@@ -35,6 +35,7 @@ const {
   nouveauCollecteur, reduireAuxLignesACorriger, nomFichierACorriger,
 } = require('../utils/importLignesACorriger');
 const AppError = require('../utils/AppError');
+const { datePoseDe } = require('../utils/nuitPiege');
 const { peut } = require('../config/rbac');
 
 // ── Bornes d'exécution ───────────────────────────────────────────
@@ -713,27 +714,21 @@ async function findOrCreateLocalite(db, { missionId, code3w, lat, lon, nomCandid
  *   2. Par (localiteId, typeMethodeId) — la plus récente
  *   3. Création
  */
-/**
- * Date de pose d'un piège : veille du relevé.
+/*
+ * Date de pose d'un piège : déduite de la date de collecte.
  *
  * Les fichiers IPM ne portent qu'une seule date (DATE_OF_COLLECTION) : c'est le
  * matin où le piège a été RELEVÉ, pas le soir où il a été posé. Elle alimente
- * donc dateReleve, et la pose est déduite à J-1 (exposition d'une nuit, le
- * protocole standard) — sans quoi la durée d'exposition reste inconnue et
+ * donc dateReleve, et la pose est déduite à J-1 pour un type nocturne
+ * (exposition d'une nuit), le jour même sinon (utils/nuitPiege.js, depuis le
+ * 2026-12-10 ; avant, toujours J-1) — sans quoi la durée d'exposition reste inconnue et
  * aucune densité par piège-nuit n'est calculable.
  *
  * Corrigé le 2026-09-16 : la date du fichier alimentait datePose et le relevé
  * était déduit à J+1, ce qui datait toute la base d'un jour trop tard. Une
  * migration a décalé les méthodes existantes ; inverser ce sens sans elle
  * ferait échouer la recherche ci-dessous et dupliquerait chaque méthode.
- * Travaille en UTC pour ne pas décaler d'un jour selon le fuseau du serveur.
  */
-function datePoseParDefaut(dateReleve) {
-  if (!dateReleve) return null;
-  const d = new Date(dateReleve);
-  d.setUTCDate(d.getUTCDate() - 1);
-  return d;
-}
 
 async function findOrCreateMethode(db, { localiteId, methodCode, rawMethod, dateCol, interieurExterieur, numero, repere, lat, lon, logs, rn, idTerrain }) {
   const logCtx = { ligne: rn, idTerrain: idTerrain || `ligne_${rn}` };
@@ -745,7 +740,7 @@ async function findOrCreateMethode(db, { localiteId, methodCode, rawMethod, date
     // Chemin nominal : mapping JS → code exact en base
     typeMethode = await db.typeMethodeCollecte.findUnique({
       where: { code: methodCode },
-      select: { id: true, nom: true },
+      select: { id: true, nom: true, nocturne: true },
     });
   }
 
@@ -753,7 +748,7 @@ async function findOrCreateMethode(db, { localiteId, methodCode, rawMethod, date
     // Fallback : recherche floue sur le nom du référentiel
     typeMethode = await db.typeMethodeCollecte.findFirst({
       where: { nom: { contains: rawMethod, mode: 'insensitive' }, actif: true },
-      select: { id: true, nom: true },
+      select: { id: true, nom: true, nocturne: true },
     });
     if (typeMethode) {
       logs.push({
@@ -811,7 +806,7 @@ async function findOrCreateMethode(db, { localiteId, methodCode, rawMethod, date
   methode = await db.methodeCollecte.create({
     data: {
       ...identite,
-      datePose:   datePoseParDefaut(dateCol),
+      datePose:   datePoseDe(dateCol, typeMethode.nocturne),
       dateReleve: dateCol,
       latitude: lat, longitude: lon,
       // Repère de terrain issu de la feuille GPS annexe — il n'existe nulle
@@ -2299,7 +2294,7 @@ module.exports = {
   // Helpers purs exposés pour les tests unitaires : ils portent des règles de
   // conversion et de bornage que rien d'autre ne couvre (une date Excel mal
   // interprétée corrompt les données en silence, cf. toDate).
-  __test__: { toDate, tronquer, nouveauJournal, parLots, compacterLignes, datePoseParDefaut, LONGUEURS_MAX, MAX_LOGS },
+  __test__: { toDate, tronquer, nouveauJournal, parLots, compacterLignes, LONGUEURS_MAX, MAX_LOGS },
   // Briques réutilisées par l'import des tiques (services/importTiques.js) :
   // partagées plutôt que recopiées, pour que les deux imports gardent les
   // mêmes règles (dates Excel, cloisonnement des projets, garde anti-ré-import).
