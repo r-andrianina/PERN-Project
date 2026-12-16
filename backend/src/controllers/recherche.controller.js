@@ -15,6 +15,8 @@ const { libelleTaxonomie, decomposeTaxon, TAXONOMIE_INCLUDE } = require('../util
 const { chargerEquipes } = require('../utils/missionEquipe');
 const { formatTrancheHoraire } = require('../utils/trancheHoraire');
 const { getAccessibleProjetIds, projetScopeWhere } = require('../utils/access');
+const { FORMATS, listerFormats } = require('../exports/formats');
+const AppError = require('../utils/AppError');
 
 // `autre` ajouté le 2026-09-24. Il manquait depuis toujours : les autres
 // spécimens (Culicoides, phlébotomes, simulies, tabanidés…) étaient saisissables
@@ -440,6 +442,11 @@ const search = async (req, res) => {
 //  Renvoie un .xlsx unifié des résultats filtrés
 // ============================================================
 const exportExcel = async (req, res) => {
+  // `?format=<code>` : export au format d'un projet (VectorGrid…). Absent ou
+  // « standard » : l'export complet ci-dessous, inchangé.
+  const format = req.query.format;
+  if (format && format !== 'standard') return exporterFormat(req, res, format);
+
   const types = resolveAllowedTypes(parseTypes(req.query.types), req.user);
   const projetIds = await getAccessibleProjetIds(req.user.id, req.user.role);
 
@@ -596,9 +603,89 @@ const exportExcel = async (req, res) => {
   await wb.commit();
 };
 
+// ============================================================
+//  Formats d'export par projet (2026-12-08)
+//  GET /api/v1/recherche/specimens/export?format=vectorgrid
+//  GET /api/v1/recherche/formats-export
+// ============================================================
+//
+// Même parcours que l'export standard — filtres de l'écran, cloisonnement
+// projet, droits par type de spécimen, écriture en flux — mais les colonnes
+// viennent du format (exports/formats/). Le format restreint en plus les
+// types : cocher « tiques » n'ajoute rien à un export VectorGrid.
+const exporterFormat = async (req, res, code) => {
+  const format = FORMATS.get(code);
+  if (!format) throw AppError.badRequest(`Format d'export inconnu : ${code}`);
+
+  const types = resolveAllowedTypes(parseTypes(req.query.types), req.user)
+    .filter((t) => format.types.includes(t));
+  // Refus AVANT les en-têtes : après, l'erreur partirait dans un .xlsx.
+  if (types.length === 0) {
+    throw AppError.badRequest(
+      `Le format ${format.libelle} ne concerne que : ${format.types.join(', ')}. Cochez ce type dans les filtres.`,
+    );
+  }
+  const projetIds = await getAccessibleProjetIds(req.user.id, req.user.role);
+
+  const date = new Date().toISOString().split('T')[0];
+  res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+  res.setHeader('Content-Disposition', `attachment; filename=${format.fichier}-${date}.xlsx`);
+
+  const wb = new ExcelJS.stream.xlsx.WorkbookWriter({ stream: res, useStyles: true });
+  const ws = wb.addWorksheet(format.feuille);
+  ws.columns = format.colonnes.map((c, i) => ({ header: c.header, key: `c${i}`, width: c.width ?? 16 }));
+  ws.getRow(1).font = { bold: true };
+  ws.getRow(1).commit();
+
+  // Équipe de chaque mission (COLLECTED_BY…) : une requête pour les missions
+  // accessibles, comme l'export standard.
+  const missions = await prisma.mission.findMany({
+    where:  projetIds === null ? {} : { projetId: { in: projetIds } },
+    select: { id: true },
+  });
+  const equipes = await chargerEquipes(missions.map((m) => m.id));
+
+  let abandonne = false;
+  res.on('close', () => { abandonne = !res.writableFinished; });
+
+  const ecrire = (s) => {
+    const ctx = {
+      taxon:  decomposeTaxon(s.taxonomie),
+      equipe: equipes.get(s.methode?.localite?.mission?.id) ?? {},
+    };
+    const ligne = {};
+    format.colonnes.forEach((c, i) => {
+      ligne[`c${i}`] = c.valeur(s, ctx) ?? '';
+    });
+    ws.addRow(ligne).commit();
+  };
+
+  // `garder` écarte des lignes (Sanger : plaques seulement). `trier` impose un
+  // autre ordre que celui de l'écran (Sanger : plaque puis puits) : les lignes
+  // GARDÉES sont alors retenues avant écriture. Le volume reste borné par le
+  // nombre de puits remplis, pas par celui des spécimens filtrés.
+  const retenues = format.trier ? [] : null;
+  for await (const s of fluxSpecimens(req.query, types, projetIds)) {
+    if (abandonne) break;
+    if (format.garder && !format.garder(s)) continue;
+    if (retenues) retenues.push(s);
+    else ecrire(s);
+  }
+  if (retenues && !abandonne) retenues.sort(format.trier).forEach(ecrire);
+
+  if (abandonne) return;
+  await ws.commit();
+  await wb.commit();
+};
+
+const formatsExport = async (req, res) => {
+  res.json({ formats: listerFormats() });
+};
+
 module.exports = {
   search,
   exportExcel,
+  formatsExport,
   // Exposés pour les tests : la pagination doit rendre EXACTEMENT ce que
   // rendait le chargement complet suivi d'un découpage, et les agrégats SQL
   // doivent coïncider avec ceux que computeStats calculait en mémoire.

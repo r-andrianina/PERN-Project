@@ -4,7 +4,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
-  Search, Download, ChevronDown, ChevronUp, ChevronLeft,
+  Search, ChevronDown, ChevronUp, ChevronLeft,
   Bug, Calendar, MapPin, Layers, RotateCcw, FlaskConical, PawPrint,
   TrendingUp, Hash, SlidersHorizontal,
 } from 'lucide-react';
@@ -20,6 +20,8 @@ import { libellePartieCorps } from '../../utils/tique';
 import { libelleEtatAbdominal } from '../../utils/phlebotome';
 import { libelleStatutAbdominal } from '../../utils/culicoide';
 import { useT, interpolate } from '../../lib/i18n';
+import { toast } from '../../lib/toast';
+import ExportMenu from '../../components/ExportMenu';
 
 // ── Constantes UI ─────────────────────────────────────────────
 const TYPE_TONE  = { moustique: 'specimen-moustique', tique: 'specimen-tique', puce: 'specimen-puce', phlebotome: 'specimen-phlebotome', culicoide: 'specimen-culicoide', autre: 'specimen-autre' };
@@ -377,22 +379,36 @@ export default function RecherchePage() {
   const hasActiveFilters = Object.keys(f).length > 0;
   const filterCount = Object.keys(f).filter((k) => k !== 'types' && f[k]).length;
 
-  const handleExport = () => {
+  // `format` : « standard » ou le code d'un format projet (VectorGrid…).
+  // Une réponse d'erreur était auparavant enregistrée telle quelle en .xlsx
+  // (un JSON illisible) : on la lit maintenant et on l'affiche.
+  const handleExport = async (format = 'standard') => {
     const token = localStorage.getItem('token');
     const params = new URLSearchParams(searchParams);
-    fetch(`${api.defaults.baseURL}/recherche/specimens/export?${params}`, {
-      headers: { Authorization: `Bearer ${token}` },
-    })
-      .then((r) => r.blob())
-      .then((blob) => {
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `recherche-specimens-${Date.now()}.xlsx`;
-        a.click();
-        URL.revokeObjectURL(url);
+    if (format !== 'standard') params.set('format', format);
+    try {
+      const r = await fetch(`${api.defaults.baseURL}/recherche/specimens/export?${params}`, {
+        headers: { Authorization: `Bearer ${token}` },
       });
+      if (!r.ok) {
+        const corps = await r.json().catch(() => ({}));
+        toast.error(corps.error || t('recherchePage.exportEchec'));
+        return;
+      }
+      const nom = /filename=([^;]+)/.exec(r.headers.get('content-disposition') || '')?.[1]
+        ?? `${format === 'standard' ? 'recherche-specimens' : format}-${Date.now()}.xlsx`;
+      const blob = await r.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = nom;
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch {
+      toast.error(t('recherchePage.exportEchec'));
+    }
   };
+  const codeProjetFiltre = projets.find((p) => String(p.id) === String(f.projetId))?.code;
 
   // Recherche serveur du filtre taxonomique. `type` porte les types cochés :
   // ce tri se faisait côté client sur la liste entière, il part maintenant
@@ -441,9 +457,12 @@ export default function RecherchePage() {
               )}
             </button>
             {peut('donnees.exporter') && (
-              <Button variant="secondary" size="sm" icon={Download} disabled={total === 0} onClick={handleExport}>
-                {t('recherchePage.exportExcel')}
-              </Button>
+              <ExportMenu
+                disabled={total === 0}
+                codeProjet={codeProjetFiltre}
+                typeLabel={typeLabel}
+                onExport={handleExport}
+              />
             )}
           </div>
         }
