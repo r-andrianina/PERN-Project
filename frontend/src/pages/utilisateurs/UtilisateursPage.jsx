@@ -1,8 +1,8 @@
-import { useEffect, useState, useMemo, useCallback } from 'react';
+import { useEffect, useState, useMemo, useCallback, useRef } from 'react';
 import {
   Users, UserPlus, Search, X, Edit2, Trash2, KeyRound,
   ShieldCheck, ToggleLeft, ToggleRight, Loader2, Check,
-  Clock, UserCheck,
+  Clock, UserCheck, FolderOpen, MoreHorizontal,
 } from 'lucide-react';
 import api from '../../api/axios';
 import useAuthStore from '../../store/authStore';
@@ -112,6 +112,195 @@ function SpecimenAccessModal({ user, onClose, onSaved }) {
           <div className="flex justify-end gap-2 pt-2">
             <button type="button" onClick={onClose} className="btn-secondary">{t('utilisateursPage.cancel')}</button>
             <button type="button" disabled={loading} onClick={submit} className="btn-primary">
+              {loading ? <Loader2 size={15} className="animate-spin" /> : <Check size={15} />}
+              {t('utilisateursPage.save')}
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ── Menu « ⋯ » des actions d'une ligne (2026-12-17) ────────────
+// Cinq boutons d'action débordaient du tableau à 1 440 px : les derniers
+// étaient coupés à droite. Le menu est en position FIXE, calée sur le bouton :
+// le tableau défile horizontalement, un menu en position absolue y serait
+// rogné par son conteneur.
+function MenuActions({ entrees }) {
+  const t = useT();
+  const [pos, setPos] = useState(null);
+  const bouton = useRef(null);
+  const menu   = useRef(null);
+
+  // Sous le bouton, ou AU-DESSUS quand la place manque en bas de l'écran.
+  const HAUTEUR_MAX = 260;
+  const ouvrir = () => {
+    const r = bouton.current.getBoundingClientRect();
+    const right = window.innerWidth - r.right;
+    setPos(r.bottom + 4 + HAUTEUR_MAX > window.innerHeight
+      ? { bottom: window.innerHeight - r.top + 4, right }
+      : { top: r.bottom + 4, right });
+  };
+
+  useEffect(() => {
+    if (!pos) return undefined;
+    const fermer = () => setPos(null);
+    const clic = (e) => {
+      if (!menu.current?.contains(e.target) && !bouton.current?.contains(e.target)) fermer();
+    };
+    const touche = (e) => { if (e.key === 'Escape') { fermer(); bouton.current?.focus(); } };
+    document.addEventListener('mousedown', clic);
+    document.addEventListener('keydown', touche);
+    window.addEventListener('scroll', fermer, true);
+    window.addEventListener('resize', fermer);
+    return () => {
+      document.removeEventListener('mousedown', clic);
+      document.removeEventListener('keydown', touche);
+      window.removeEventListener('scroll', fermer, true);
+      window.removeEventListener('resize', fermer);
+    };
+  }, [pos]);
+
+  return (
+    <>
+      <button ref={bouton} type="button" onClick={() => (pos ? setPos(null) : ouvrir())}
+        title={t('utilisateursPage.plusActions')} aria-label={t('utilisateursPage.plusActions')}
+        aria-haspopup="menu" aria-expanded={!!pos}
+        className="p-2.5 min-w-[44px] min-h-[44px] flex items-center justify-center text-fg-subtle hover:text-fg hover:bg-surface-2 rounded-lg transition-colors">
+        <MoreHorizontal size={16} />
+      </button>
+      {pos && (
+        <div ref={menu} role="menu" style={{ position: 'fixed', ...pos }}
+          className="z-50 w-72 rounded-xl border border-border bg-surface shadow-lg p-1.5 text-left">
+          {entrees.filter(Boolean).map((e) => (
+            <button key={e.cle} type="button" role="menuitem"
+              onClick={() => { setPos(null); e.onClick(); }}
+              className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm text-left transition-colors ${
+                e.danger ? 'text-danger hover:bg-danger/10' : 'text-fg hover:bg-surface-2'
+              } ${e.separe ? 'mt-1 border-t border-border pt-2.5 rounded-t-none' : ''}`}>
+              <e.icon size={14} className={`flex-shrink-0 ${e.danger ? '' : 'text-fg-subtle'}`} />
+              {e.label}
+            </button>
+          ))}
+        </div>
+      )}
+    </>
+  );
+}
+
+// ── Modal projets accessibles (2026-12-17) ────────────────────
+// Avant, un compte ne se rattachait à un projet que depuis la fiche du projet,
+// un projet à la fois : un visiteur créé ici ne voyait rien tant qu'on n'avait
+// pas fait le tour des projets. La liste envoyée REMPLACE l'ancienne.
+function ProjetsAccessModal({ user, onClose, onSaved }) {
+  const t = useT();
+  const [projets,  setProjets]  = useState(null);
+  const [selected, setSelected] = useState(() => (user.projets || []).map((p) => p.id));
+  const [filtre,   setFiltre]   = useState('');
+  const [loading,  setLoading]  = useState(false);
+  const [error,    setError]    = useState(null);
+
+  useEffect(() => {
+    let actif = true;
+    api.get('/projets')
+      .then(({ data }) => { if (actif) setProjets([...(data.projets || [])].sort((a, b) => (a.code || '').localeCompare(b.code || ''))); })
+      .catch((err) => { if (actif) { setProjets([]); setError(err.response?.data?.error || t('utilisateursPage.errorGeneric')); } });
+    return () => { actif = false; };
+  }, [t]);
+
+  const visibles = useMemo(() => {
+    const q = filtre.trim().toLowerCase();
+    if (!projets) return [];
+    return q ? projets.filter((p) => `${p.code} ${p.nom}`.toLowerCase().includes(q)) : projets;
+  }, [projets, filtre]);
+
+  const toggle = (id) => setSelected((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
+  const toutVisible = visibles.length > 0 && visibles.every((p) => selected.includes(p.id));
+  const basculerVisibles = () => {
+    const ids = visibles.map((p) => p.id);
+    setSelected((s) => (toutVisible ? s.filter((x) => !ids.includes(x)) : [...new Set([...s, ...ids])]));
+  };
+
+  const submit = async () => {
+    setError(null); setLoading(true);
+    try {
+      await api.put(`/auth/users/${user.id}/projets`, { projetIds: selected });
+      toast.success(t('utilisateursPage.projetsEnregistres'));
+      onSaved();
+    } catch (err) { setError(err.response?.data?.error || t('utilisateursPage.errorGeneric')); }
+    finally { setLoading(false); }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-start justify-center p-4 overflow-y-auto">
+      <div className="bg-surface rounded-2xl shadow-2xl w-full max-w-md overflow-hidden my-4 sm:my-auto sm:mt-16">
+        <div className="bg-gradient-to-r from-primary-600 to-primary-500 px-6 py-5 flex items-center justify-between">
+          <div>
+            <h2 className="text-base font-bold text-white">{t('utilisateursPage.projetsTitre')}</h2>
+            <p className="text-xs text-primary-100">{user.prenom} {user.nom} · {roleLabel(user.role)}</p>
+          </div>
+          <button type="button" onClick={onClose} className="p-1.5 text-white/70 hover:text-white hover:bg-surface/20 rounded-lg">
+            <X size={18} />
+          </button>
+        </div>
+        <div className="p-6 space-y-4">
+          {error && <div className="p-3 bg-danger/10 border border-danger/20 rounded-xl text-sm text-danger">{error}</div>}
+          <p className="text-xs text-fg-muted">{t('utilisateursPage.projetsHint')}</p>
+          {canBypass(user.role) && (
+            <p className="text-xs text-info bg-info/10 border border-info/20 rounded-xl px-3 py-2">{t('utilisateursPage.projetsBypass')}</p>
+          )}
+
+          <div className="relative">
+            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-fg-subtle" />
+            <input type="search" value={filtre} onChange={(e) => setFiltre(e.target.value)}
+              placeholder={t('utilisateursPage.projetsRecherche')}
+              className="w-full pl-9 pr-3 py-2 text-sm rounded-xl border border-border bg-surface focus:border-primary focus:ring-primary" />
+          </div>
+
+          <div className="flex items-center justify-between text-xs">
+            <span className="text-fg-muted">
+              {interpolate(t('utilisateursPage.projetsSelection'), { n: selected.length, total: projets?.length ?? 0 })}
+            </span>
+            {visibles.length > 0 && (
+              <button type="button" onClick={basculerVisibles} className="text-primary hover:underline font-medium">
+                {toutVisible ? t('utilisateursPage.projetsToutDecocher') : t('utilisateursPage.projetsToutCocher')}
+              </button>
+            )}
+          </div>
+
+          <div className="max-h-72 overflow-y-auto space-y-1.5 -mx-1 px-1">
+            {projets === null ? (
+              <div className="flex justify-center py-6"><Loader2 size={18} className="animate-spin text-fg-subtle" /></div>
+            ) : visibles.map((p) => {
+              const coche = selected.includes(p.id);
+              return (
+                <button key={p.id} type="button" onClick={() => toggle(p.id)} aria-pressed={coche}
+                  className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl border-2 text-left transition-all ${
+                    coche ? 'border-primary bg-primary/5' : 'border-border hover:bg-surface-2'
+                  }`}>
+                  <span className={`w-5 h-5 rounded-md border-2 flex items-center justify-center flex-shrink-0 ${
+                    coche ? 'bg-primary border-primary text-white' : 'border-border'
+                  }`}>
+                    {coche && <Check size={12} />}
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block text-sm font-semibold text-fg truncate">{p.code}</span>
+                    {p.nom && p.nom !== p.code && <span className="block text-xs text-fg-subtle truncate">{p.nom}</span>}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          {projets !== null && selected.length === 0 && !canBypass(user.role) && (
+            <p className="text-xs text-warning bg-warning/10 border border-warning/20 rounded-xl px-3 py-2">
+              {t('utilisateursPage.projetsAucunCoche')}
+            </p>
+          )}
+          <div className="flex justify-end gap-2 pt-2">
+            <button type="button" onClick={onClose} className="btn-secondary">{t('utilisateursPage.cancel')}</button>
+            <button type="button" disabled={loading || projets === null} onClick={submit} className="btn-primary">
               {loading ? <Loader2 size={15} className="animate-spin" /> : <Check size={15} />}
               {t('utilisateursPage.save')}
             </button>
@@ -403,6 +592,30 @@ export default function UtilisateursPage() {
       ),
     },
     {
+      key: 'projets',
+      label: t('utilisateursPage.colProjets'),
+      skeletonWidth: '55%',
+      hidden: 'hidden lg:table-cell',
+      render: (u) => {
+        const liste = u.projets || [];
+        if (canBypass(u.role)) return <span className="text-xs text-fg-subtle italic">{t('utilisateursPage.tousProjets')}</span>;
+        if (liste.length === 0) {
+          return (
+            <button type="button" onClick={() => setModal({ type: 'projets', user: u })}
+              className="text-xs text-danger hover:underline">{t('utilisateursPage.aucunProjet')}</button>
+          );
+        }
+        return (
+          <div className="flex gap-1 flex-wrap" title={liste.map((p) => p.code).join(', ')}>
+            {liste.slice(0, 3).map((p) => (
+              <span key={p.id} className="text-2xs font-semibold px-2 py-0.5 rounded-full border border-border bg-surface-2 text-fg-muted">{p.code}</span>
+            ))}
+            {liste.length > 3 && <span className="text-2xs text-fg-subtle px-1 py-0.5">+{liste.length - 3}</span>}
+          </div>
+        );
+      },
+    },
+    {
       key: 'statut',
       label: t('utilisateursPage.colStatut'),
       skeletonWidth: '50%',
@@ -439,26 +652,13 @@ export default function UtilisateursPage() {
                 {u.actif ? <ToggleRight size={16} className="text-success" /> : <ToggleLeft size={16} />}
               </button>
             )}
-            <button onClick={() => setModal({ type: 'edit', user: u })} title={t('utilisateursPage.modifier')}
-              className="p-2.5 min-w-[44px] min-h-[44px] flex items-center justify-center text-fg-subtle hover:text-primary-600 hover:bg-primary-50 rounded-lg transition-colors">
-              <Edit2 size={14} />
-            </button>
-            {!canBypass(u.role) && (
-              <button onClick={() => setModal({ type: 'specimens', user: u })} title={t('utilisateursPage.gererAccesSpecimens')}
-                className="p-2.5 min-w-[44px] min-h-[44px] flex items-center justify-center text-fg-subtle hover:text-specimen-moustique hover:bg-specimen-moustique/10 rounded-lg transition-colors">
-                <ShieldCheck size={14} />
-              </button>
-            )}
-            <button onClick={() => setModal({ type: 'lien', user: u })} title={t('lienMdp.boutonTitre')} aria-label={t('lienMdp.boutonTitre')}
-              className="p-2.5 min-w-[44px] min-h-[44px] flex items-center justify-center text-fg-subtle hover:text-amber-600 hover:bg-warning/10 rounded-lg transition-colors">
-              <KeyRound size={14} />
-            </button>
-            {!isMe && (
-              <button onClick={() => remove(u)} title={t('utilisateursPage.supprimer')}
-                className="p-2.5 min-w-[44px] min-h-[44px] flex items-center justify-center text-fg-subtle hover:text-danger hover:bg-danger/10 rounded-lg transition-colors">
-                <Trash2 size={14} />
-              </button>
-            )}
+            <MenuActions entrees={[
+              { cle: 'edit', icon: Edit2, label: t('utilisateursPage.modifier'), onClick: () => setModal({ type: 'edit', user: u }) },
+              { cle: 'projets', icon: FolderOpen, label: t('utilisateursPage.gererProjets'), onClick: () => setModal({ type: 'projets', user: u }) },
+              !canBypass(u.role) && { cle: 'specimens', icon: ShieldCheck, label: t('utilisateursPage.gererAccesSpecimens'), onClick: () => setModal({ type: 'specimens', user: u }) },
+              { cle: 'lien', icon: KeyRound, label: t('lienMdp.boutonTitre'), onClick: () => setModal({ type: 'lien', user: u }) },
+              !isMe && { cle: 'supprimer', icon: Trash2, label: t('utilisateursPage.supprimer'), onClick: () => remove(u), danger: true, separe: true },
+            ]} />
           </div>
         );
       },
@@ -626,6 +826,7 @@ export default function UtilisateursPage() {
           onGenere={() => { chargerDemandes(); refresh(); }} />
       )}
       {modal?.type === 'specimens' && <SpecimenAccessModal user={modal.user} onClose={closeModal} onSaved={onSaved} />}
+      {modal?.type === 'projets'   && <ProjetsAccessModal  user={modal.user} onClose={closeModal} onSaved={onSaved} />}
     </div>
   );
 }
