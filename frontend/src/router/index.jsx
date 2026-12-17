@@ -139,7 +139,7 @@ const router = createBrowserRouter([
       { path: 'recherche',                  element: <PermissionRoute permission="donnees.explorer"><Suspense fallback={<PageLoader />}><RecherchePage /></Suspense></PermissionRoute> },
       { path: 'carte',                      element: <Suspense fallback={<PageLoader />}><CartePage /></Suspense> },
       { path: 'import',                     element: <PermissionRoute permission="donnees.importer"><Suspense fallback={<PageLoader />}><ImportPage /></Suspense></PermissionRoute> },
-      { path: 'notifications',              element: <Suspense fallback={<PageLoader />}><NotificationsPage /></Suspense> },
+      { path: 'notifications',              element: <PermissionRoute permission="activite.suivre"><Suspense fallback={<PageLoader />}><NotificationsPage /></Suspense></PermissionRoute> },
 
       // Spécimens
       { path: 'specimens/moustiques',         element: <Suspense fallback={<PageLoader />}><MoustiquesPage /></Suspense> },

@@ -12,7 +12,7 @@ import { getPermissions, getRolesAttribuables, roleLabel, roleDescription } from
 const ORDRE = [
   'specimens.saisir', 'labo.saisir', 'donnees.explorer',
   'terrain.gerer', 'labo.valider', 'projets.membres', 'dictionnaire.gerer',
-  'donnees.importer', 'donnees.exporter', 'utilisateurs.lister',
+  'donnees.importer', 'donnees.exporter', 'utilisateurs.lister', 'activite.suivre',
   'donnees.supprimer', 'administration',
 ];
 

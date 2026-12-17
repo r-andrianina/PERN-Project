@@ -272,7 +272,8 @@ export default function MainLayout() {
               <span className="w-2 h-2 rounded-full bg-primary animate-pulse" />
               <span className="text-xs text-fg-subtle">{t('topbar.connected')}</span>
             </div>
-            <NotificationBell />
+            {/* Pas de flux d'activité pour un visiteur (2026-12-17, cf. backend utils/activiteScope.js). */}
+            {peut(user?.role, 'activite.suivre') && <NotificationBell />}
             <ThemeToggle compact />
           </div>
         </header>

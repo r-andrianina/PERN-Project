@@ -59,6 +59,7 @@ const PERMISSIONS = {
   'donnees.importer':   GESTION,
   'donnees.exporter':   GESTION,
   'utilisateurs.lister': GESTION, // choix des membres d'un projet
+  'activite.suivre':    SAISIE,   // centre de notifications (flux d'activité, cf. utils/activiteScope.js)
   'donnees.supprimer':  ADMIN,
   'administration':     ADMIN,    // comptes, présence, journal d'audit
 };
