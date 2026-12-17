@@ -8,14 +8,22 @@ import {
   ResponsiveContainer, Cell, PieChart, Pie,
 } from 'recharts';
 import useAuthStore from '../../store/authStore';
-import { canBypass, peut } from '../../lib/roles';
+import { canBypass, peut, roleLabel } from '../../lib/roles';
 import { Card, EmptyState, Spinner } from '../../components/ui';
 import { useApiQuery } from '../../hooks';
 import SpecimenIcon from '../../components/SpecimenIcon';
-import { useT } from '../../lib/i18n';
+import { useT, interpolate } from '../../lib/i18n';
 
 
 const TYPE_COLOR = { moustique: '#1D9E75', tique: '#f59e0b', puce: '#ef4444', phlebotome: '#0ea5e9', culicoide: '#d946ef' };
+
+// "2025-03" → "mars 2025" / "Mar 2025" dans la langue de l'interface. Le
+// libellé renvoyé par l'API est toujours en français ('fr-FR' côté serveur).
+function formatMois(cle, locale, month = 'short') {
+  if (!cle) return '';
+  const [a, m] = cle.split('-').map(Number);
+  return new Date(a, m - 1, 1).toLocaleDateString(locale, { month, year: 'numeric' });
+}
 
 // ── Tooltip personnalisé pour l'AreaChart ─────────────────────
 function CustomTooltip({ active, payload, label }) {
@@ -23,7 +31,7 @@ function CustomTooltip({ active, payload, label }) {
   if (!active || !payload?.length) return null;
   return (
     <div className="bg-surface border border-border rounded-xl shadow-card px-3 py-2.5 text-xs">
-      <p className="font-semibold text-fg mb-1.5">{label}</p>
+      <p className="font-semibold text-fg mb-1.5">{formatMois(label, t('common.locale'), 'long')}</p>
       {payload.map(p => (
         <div key={p.dataKey} className="flex items-center gap-2 mb-0.5">
           <span className="w-2 h-2 rounded-full flex-shrink-0" style={{ background: p.color }} />
@@ -36,7 +44,7 @@ function CustomTooltip({ active, payload, label }) {
 }
 
 // ── Stat card ─────────────────────────────────────────────────
-function DashboardStat({ label, value, icon: Icon, iconNode, iconColor, iconBg, to, trend }) {
+function DashboardStat({ label, value, sousLabel, icon: Icon, iconNode, iconColor, iconBg, to, trend }) {
   const t = useT();
   return (
     <Link to={to} className="group">
@@ -48,9 +56,12 @@ function DashboardStat({ label, value, icon: Icon, iconNode, iconColor, iconBg, 
           <ChevronRight size={16} className="text-fg-subtle group-hover:text-primary transition-colors mt-1" />
         </div>
         <div className="text-2xl font-bold text-fg tabular-nums">
-          {value !== null && value !== undefined ? value : <span className="text-fg-subtle text-lg">…</span>}
+          {value !== null && value !== undefined
+            ? value.toLocaleString(t('common.locale'))
+            : <span className="text-fg-subtle text-lg">…</span>}
         </div>
         <div className="text-xs text-fg-muted mt-1 font-medium">{label}</div>
+        {sousLabel && <div className="text-[11px] text-fg-subtle mt-0.5">{sousLabel}</div>}
         {trend !== undefined && (
           <div className="flex items-center gap-1 mt-2">
             <TrendingUp size={11} className="text-success" />
@@ -75,13 +86,38 @@ export default function DashboardPage() {
   const totalPuces      = totaux.puces           ?? null;
   const totalPhlebotomes = totaux.phlebotomes    ?? null;
   const totalCulicoides  = totaux.culicoides     ?? null;
-  const totalSpecimens  = (totalMoustiques !== null && totalTiques !== null && totalPuces !== null)
-    ? totalMoustiques + totalTiques + totalPuces + (totalPhlebotomes ?? 0) + (totalCulicoides ?? 0)
-    : null;
+  // Somme des types que l'utilisateur peut voir (un type non autorisé vaut
+  // null). Auparavant la carte restait sur « … » dès qu'un des trois premiers
+  // types manquait — le cas d'un visiteur limité aux moustiques.
+  const CLES = ['moustiques', 'tiques', 'puces', 'phlebotomes', 'culicoides'];
+  const sommeVisible = (obj) => {
+    const vals = CLES.map((c) => obj?.[c]).filter((v) => v !== null && v !== undefined);
+    return stats && vals.length ? vals.reduce((a, b) => a + b, 0) : null;
+  };
+  const totalSpecimens = sommeVisible(totaux);
+
+  // « individus · 475 fiches » : les listes et la carte comptent des fiches,
+  // les cartes du tableau de bord des individus — la ligne relie les deux.
+  const fichesDe = (n, seules = false) => (n === null || n === undefined ? undefined
+    : interpolate(t(seules
+        ? (n === 1 ? 'dashboard.nFiche' : 'dashboard.nFiches')
+        : (n === 1 ? 'dashboard.individusFiche' : 'dashboard.individusFiches')),
+      { n: n.toLocaleString(t('common.locale')) }));
+  const fiches = totaux.fiches ?? {};
 
   const missions = stats?.missionsRecentes ?? [];
 
-  const canSee = (type) => canBypass(user?.role) || (user?.specimensAutorises || []).includes(type);
+  const autoriseType = (type) => canBypass(user?.role) || (user?.specimensAutorises || []).includes(type);
+
+  // Compte en lecture seule (visiteur) : un type sans aucune fiche dans ses
+  // projets disparaît du tableau de bord (2026-12-17) — trois cartes « 0 »
+  // n'apprennent rien à qui ne saisit pas. Les cartes n'apparaissent qu'une
+  // fois les chiffres reçus, pour ne pas en montrer une puis la retirer.
+  // Un compte qui saisit garde toutes ses cartes : elles mènent à la saisie.
+  const CLE_TYPE = { moustique: 'moustiques', tique: 'tiques', puce: 'puces', phlebotome: 'phlebotomes', culicoide: 'culicoides' };
+  const lectureSeule = !peut(user?.role, 'specimens.saisir');
+  const canSee = (type) => autoriseType(type)
+    && (!lectureSeule || (!!stats && (fiches[CLE_TYPE[type]] ?? 0) > 0));
 
   const hour     = new Date().getHours();
   const greeting = hour < 12 ? t('dashboard.greetingMorning') : hour < 18 ? t('dashboard.greetingAfternoon') : t('dashboard.greetingEvening');
@@ -101,7 +137,11 @@ export default function DashboardPage() {
     }))
     .filter(d => d.value > 0);
 
-  const autorises = stats?.autorises ?? [];
+  const autorises = (stats?.autorises ?? []).filter(canSee);
+  // Tailwind ne voit que des classes écrites en entier : pas de `lg:grid-cols-${n}`.
+  const COLONNES = ['lg:grid-cols-1', 'lg:grid-cols-1', 'lg:grid-cols-2', 'lg:grid-cols-3', 'lg:grid-cols-4', 'lg:grid-cols-5'];
+  const nbPetitesCartes = ['tique', 'puce', 'phlebotome', 'culicoide'].filter(canSee).length + 1; // + profil
+  const nbGrandesCartes = 3 + (canSee('moustique') ? 1 : 0);
   const parMois   = stats?.parMois   ?? [];
   const topEspeces = stats?.topEspeces ?? [];
   const hasChartData = parMois.some(m => autorises.some(st => (m[st] || 0) > 0));
@@ -115,42 +155,59 @@ export default function DashboardPage() {
         <p className="text-sm text-fg-subtle mt-0.5">{t('dashboard.overview')}</p>
       </div>
 
+      {/* Compte cloisonné sans aucun projet (2026-12-17) : on le lui dit, au
+          lieu d'aligner des zéros qui laissent croire que la base est vide. */}
+      {stats?.aucunProjet && (
+        <Card className="border-warning/30 bg-warning/5">
+          <div className="flex items-start gap-4">
+            <div className="w-10 h-10 rounded-xl bg-warning/10 flex items-center justify-center flex-shrink-0">
+              <FolderOpen size={20} className="text-warning" />
+            </div>
+            <div>
+              <h2 className="text-sm font-semibold text-fg">{t('dashboard.aucunProjetTitre')}</h2>
+              <p className="text-sm text-fg-muted mt-1 max-w-2xl">{t('dashboard.aucunProjetTexte')}</p>
+            </div>
+          </div>
+        </Card>
+      )}
+      {!stats?.aucunProjet && (<>
+
       {/* Stats principales */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className={`grid grid-cols-2 ${COLONNES[nbGrandesCartes]} gap-4`}>
         <DashboardStat label={t('dashboard.projects')}  value={totaux.projets}  to="/projets"
           icon={FolderOpen} iconColor="text-primary" iconBg="bg-primary/10" />
         <DashboardStat label={t('dashboard.missions')} value={totaux.missions} to="/missions"
           icon={MapPin} iconColor="text-info" iconBg="bg-info/10" />
-        <DashboardStat label={t('dashboard.totalSpecimens')} value={totalSpecimens}
+        <DashboardStat label={t('dashboard.totalSpecimens')} value={totalSpecimens} sousLabel={fichesDe(sommeVisible(fiches), true)}
           to={peut(user?.role, 'donnees.explorer') ? '/recherche' : '/carte'}
           icon={Microscope} iconColor="text-role-admin" iconBg="bg-role-admin/10" />
         {canSee('moustique') && (
-          <DashboardStat label={t('dashboard.moustiques')} value={totalMoustiques} to="/specimens/moustiques"
+          <DashboardStat label={t('dashboard.moustiques')} value={totalMoustiques} sousLabel={fichesDe(fiches.moustiques)} to="/specimens/moustiques"
             iconNode={<SpecimenIcon type="moustique" size={24} />} iconBg="bg-specimen-moustique/10" />
         )}
       </div>
 
       {/* Tiques + Puces + Phlébotomes + Culicoides + Profil */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+      <div className={`grid grid-cols-1 sm:grid-cols-2 ${COLONNES[nbPetitesCartes]} gap-4`}>
         {canSee('tique') && (
-          <DashboardStat label={t('dashboard.tiques')} value={totalTiques} to="/specimens/tiques"
+          <DashboardStat label={t('dashboard.tiques')} value={totalTiques} sousLabel={fichesDe(fiches.tiques)} to="/specimens/tiques"
             iconNode={<SpecimenIcon type="tique" size={24} />} iconBg="bg-specimen-tique/10" />
         )}
         {canSee('puce') && (
-          <DashboardStat label={t('dashboard.puces')} value={totalPuces} to="/specimens/puces"
+          <DashboardStat label={t('dashboard.puces')} value={totalPuces} sousLabel={fichesDe(fiches.puces)} to="/specimens/puces"
             iconNode={<SpecimenIcon type="puce" size={24} />} iconBg="bg-specimen-puce/10" />
         )}
         {canSee('phlebotome') && (
-          <DashboardStat label={t('dashboard.phlebotomes')} value={totalPhlebotomes} to="/specimens/phlebotomes"
+          <DashboardStat label={t('dashboard.phlebotomes')} value={totalPhlebotomes} sousLabel={fichesDe(fiches.phlebotomes)} to="/specimens/phlebotomes"
             iconNode={<SpecimenIcon type="phlebotome" size={24} />} iconBg="bg-specimen-phlebotome/10" />
         )}
         {canSee('culicoide') && (
-          <DashboardStat label={t('dashboard.culicoides')} value={totalCulicoides} to="/specimens/culicoides"
+          <DashboardStat label={t('dashboard.culicoides')} value={totalCulicoides} sousLabel={fichesDe(fiches.culicoides)} to="/specimens/culicoides"
             iconNode={<SpecimenIcon type="culicoide" size={24} />} iconBg="bg-specimen-culicoide/10" />
         )}
         <Card padding="none" className="p-5 bg-gradient-to-br from-primary to-primary-700 border-0">
           <p className="text-xs text-primary-100 font-medium uppercase tracking-wider mb-1">{t('dashboard.myProfile')}</p>
-          <p className="text-lg font-bold text-fg-on-primary capitalize">{user?.role}</p>
+          <p className="text-lg font-bold text-fg-on-primary">{roleLabel(user?.role)}</p>
           <p className="text-xs text-primary-100 mt-1 truncate">{user?.email}</p>
           <div className="mt-3 pt-3 border-t border-white/20">
             <p className="text-xs text-primary-100">{user?.prenom} {user?.nom}</p>
@@ -169,7 +226,12 @@ export default function DashboardPage() {
             <div className="flex items-center justify-between mb-5">
               <div>
                 <h2 className="text-sm font-semibold text-fg">{t('dashboard.collectesByMonth')}</h2>
-                <p className="text-xs text-fg-subtle mt-0.5">{t('dashboard.last6Months')}</p>
+                <p className="text-xs text-fg-subtle mt-0.5">
+                  {interpolate(t('dashboard.periodeCollectes'), {
+                    debut: formatMois(stats?.periode?.debut, t('common.locale')),
+                    fin:   formatMois(stats?.periode?.fin,   t('common.locale')),
+                  })}
+                </p>
               </div>
               <div className="flex items-center gap-3">
                 {autorises.map(st => (
@@ -197,7 +259,7 @@ export default function DashboardPage() {
                     ))}
                   </defs>
                   <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border, #e5e7eb)" vertical={false} />
-                  <XAxis dataKey="mois" tick={{ fontSize: 11, fill: '#9ca3af' }} axisLine={false} tickLine={false} />
+                  <XAxis dataKey="cle" tickFormatter={(c) => formatMois(c, t('common.locale'))} tick={{ fontSize: 11, fill: '#9ca3af' }} axisLine={false} tickLine={false} />
                   <YAxis tick={{ fontSize: 11, fill: '#9ca3af' }} axisLine={false} tickLine={false} allowDecimals={false} />
                   <Tooltip content={<CustomTooltip />} />
                   {autorises.map(st => (
@@ -319,6 +381,7 @@ export default function DashboardPage() {
           </div>
         )}
       </Card>
+      </>)}
     </div>
   );
 }
