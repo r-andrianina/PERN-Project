@@ -19,7 +19,13 @@ beforeEach(async () => {
   await resetBase();
   await seedReferentiel();
   jetonAdmin = await connecter();
-  projets = await Promise.all(['P-A', 'P-B', 'P-C'].map((code) => prisma.projet.create({ data: { code, nom: code } })));
+  // Créés UN PAR UN : avec Promise.all, l'ordre des identifiants dépend de
+  // l'ordre d'arrivée des requêtes (P-B a reçu l'id 3 en CI) et les
+  // comparaisons de listes triées échouaient au hasard.
+  projets = [];
+  for (const code of ['P-A', 'P-B', 'P-C']) {
+    projets.push(await prisma.projet.create({ data: { code, nom: code } }));
+  }
   visiteur = await prisma.user.create({
     data: {
       nom: 'RAKOTO', prenom: 'Jean', email: 'jean@test.local',
