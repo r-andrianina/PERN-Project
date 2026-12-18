@@ -36,12 +36,6 @@ const service = createSpecimenService({
   labelLower: 'Culicoides',
   refsKey: 'culicoide',
   includeBase,
-  searchClauses: (search) => [
-    { taxonomie: { nom: { contains: search, mode: 'insensitive' } } },
-    { taxonomie: { parent: { nom: { contains: search, mode: 'insensitive' } } } },
-    { idTerrain: { contains: search, mode: 'insensitive' } },
-    { notes:     { contains: search, mode: 'insensitive' } },
-  ],
   taxonomieRequired: true,
   taxoType: 'culicoide',
   hasHoteId: false,

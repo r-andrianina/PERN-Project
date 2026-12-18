@@ -12,7 +12,7 @@
 //     { url: '/localites', key: 'localites', select: r => r.localites ?? [] },
 //   ]);
 
-import { useQuery, useQueries } from '@tanstack/react-query';
+import { useQuery, useQueries, keepPreviousData } from '@tanstack/react-query';
 import api from '../api/axios';
 
 // 30 s : données considérées fraîches. Au-delà, un refetch en arrière-plan
@@ -33,11 +33,17 @@ function extractError(err) {
  *                                    (déclenche un nouveau fetch quand elles changent)
  * @param {boolean}  [opts.immediate] false → query désactivée jusqu'au premier refetch() (défaut: true)
  * @param {function} [opts.select]    Transforme la réponse avant mise en cache
+ * @param {boolean}  [opts.garderPrecedent] true → garde la réponse précédente à
+ *   l'écran pendant le chargement d'une nouvelle clé (recherche, page). Sans
+ *   lui, `data` repasse à null à chaque frappe : une page qui remplace sa liste
+ *   par un spinner pendant le chargement démonte aussi son champ de recherche,
+ *   qui perd le focus en pleine saisie (listes de spécimens, 2026-12-18).
+ *   `fetching` dit alors qu'une requête est en vol.
  */
-export function useApiQuery(url, { params, deps = [], immediate = true, select } = {}) {
+export function useApiQuery(url, { params, deps = [], immediate = true, select, garderPrecedent = false } = {}) {
   const queryKey = [url, params ?? null, ...deps];
 
-  const { data, isPending, error, refetch } = useQuery({
+  const { data, isPending, isFetching, error, refetch } = useQuery({
     queryKey,
     queryFn: async () => {
       const r = await api.get(url, { params });
@@ -46,11 +52,13 @@ export function useApiQuery(url, { params, deps = [], immediate = true, select }
     enabled:   immediate,
     staleTime: STALE_MS,
     retry:     1,
+    ...(garderPrecedent ? { placeholderData: keepPreviousData } : {}),
   });
 
   return {
     data:    data ?? null,
     loading: isPending,
+    fetching: isFetching,
     error:   error ? extractError(error) : null,
     refetch,
   };

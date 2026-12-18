@@ -20,8 +20,12 @@ import { useT, interpolate } from '../lib/i18n';
  * @param {number}   o.total      nombre de résultats du filtre
  * @param {string}   o.recherche  filtre texte appliqué à la liste
  * @param {Function} o.apresSuppression  rappelé pour recharger la liste
+ * @param {boolean}  [o.aJour=true]  false tant que la liste affichée ne
+ *   correspond pas encore à `recherche` (saisie en attente, requête en vol) :
+ *   `total` est alors celui de la recherche PRÉCÉDENTE, et « supprimer les N
+ *   résultats filtrés » annoncerait un faux nombre.
  */
-export function useSuppressionGroupee({ actif, pluriel, rows, total, recherche, apresSuppression }) {
+export function useSuppressionGroupee({ actif, pluriel, rows, total, recherche, apresSuppression, aJour = true }) {
   const t = useT();
   const [selection, setSelection] = useState(new Set());
   const [enCours, setEnCours] = useState(false);
@@ -100,7 +104,7 @@ export function useSuppressionGroupee({ actif, pluriel, rows, total, recherche, 
   const barre = actif ? (
     <BarreSuppression
       t={t} rows={rows} total={total} recherche={recherche}
-      selection={selection} pageEntiere={pageEntiere} enCours={enCours}
+      selection={selection} pageEntiere={pageEntiere} enCours={enCours} pasAJour={!aJour}
       basculerPage={basculerPage} supprimerSelection={supprimerSelection} supprimerFiltre={supprimerFiltre}
     />
   ) : null;

@@ -3,7 +3,7 @@ import { Trash2, Square, CheckSquare } from 'lucide-react';
 import { Button } from './ui';
 import { interpolate } from '../lib/i18n';
 
-export default function BarreSuppression({ t, rows, total, recherche, selection, pageEntiere, enCours, basculerPage, supprimerSelection, supprimerFiltre }) {
+export default function BarreSuppression({ t, rows, total, recherche, selection, pageEntiere, enCours, pasAJour = false, basculerPage, supprimerSelection, supprimerFiltre }) {
   const aSelection = selection.size > 0;
   const aFiltre = recherche.length > 0;
 
@@ -41,7 +41,7 @@ export default function BarreSuppression({ t, rows, total, recherche, selection,
       )}
       {aSelection && aFiltre && <span className="text-border-strong text-lg leading-none select-none">|</span>}
       {aFiltre && (
-        <Button variant="ghost" size="sm" icon={Trash2} disabled={enCours || total === 0} onClick={supprimerFiltre}
+        <Button variant="ghost" size="sm" icon={Trash2} disabled={enCours || pasAJour || total === 0} onClick={supprimerFiltre}
           className="text-danger hover:bg-danger/10 hover:text-danger">
           {interpolate(t('specimenList.deleteFilteredResults'), { n: total })}
         </Button>
