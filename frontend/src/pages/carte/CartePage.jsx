@@ -321,7 +321,16 @@ export default function CartePage() {
   const visiblePoints = points.filter(p =>
     Object.keys(p.specimens).some(t => visibleTypes.has(t))
   );
-  const statsParType = autorises.reduce((acc, ty) => {
+  // Compte en lecture seule (visiteur) : un type sans aucune fiche dans ses
+  // projets n'apparaît ni dans les filtres ni dans les totaux (2026-12-17) —
+  // « 0 Puce · 0 Phlébotome · 0 Culicoides » n'apprend rien à qui ne saisit
+  // pas. Un compte qui saisit garde tous ses types.
+  const totalType = (ty) => points.reduce((s, p) => s + (p.specimens[ty]?.total || 0), 0);
+  const typesAffiches = loading || peut(user?.role, 'specimens.saisir')
+    ? autorises
+    : autorises.filter((ty) => totalType(ty) > 0);
+
+  const statsParType = typesAffiches.reduce((acc, ty) => {
     if (visibleTypes.has(ty)) {
       acc[ty] = points.reduce((s, p) => s + (p.specimens[ty]?.total || 0), 0);
     }
@@ -343,7 +352,7 @@ export default function CartePage() {
         {/* Stats rapides */}
         {!loading && (
           <div className="hidden sm:flex items-center gap-3">
-            {autorises.filter(ty => visibleTypes.has(ty)).map(ty => (
+            {typesAffiches.filter(ty => visibleTypes.has(ty)).map(ty => (
               <div key={ty} className="flex items-center gap-1.5 text-xs font-medium" style={{ color: typeCfg[ty].color }}>
                 <img src={typeCfg[ty].icon} width={14} height={14} alt={ty} className="object-contain" />
                 {statsParType[ty] ?? 0} {typeCfg[ty].label}{statsParType[ty] > 1 ? 's' : ''}
@@ -391,7 +400,7 @@ export default function CartePage() {
             <p style={{ fontSize: 10, fontWeight: 700, color: '#9ca3af', textTransform: 'uppercase', letterSpacing: '0.05em', margin: 0 }}>
               {t('cartePage.filtersLabel')}
             </p>
-            {autorises.map(type => {
+            {typesAffiches.map(type => {
               const active = visibleTypes.has(type);
               const cfg    = typeCfg[type];
               const count  = points.reduce((s, p) => s + (p.specimens[type]?.total || 0), 0);

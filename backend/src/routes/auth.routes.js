@@ -37,6 +37,7 @@ router.put('/users/:id',verifyToken, requirePermission('administration'), valida
 router.delete('/users/:id', verifyToken, requirePermission('administration'), asyncHandler(authCtrl.deleteUser));
 
 router.patch('/users/:id/activate',       verifyToken, requirePermission('administration'), validate(schema.activateUser),    asyncHandler(authCtrl.activateUser));
+router.put('/users/:id/projets',         verifyToken, requirePermission('administration'), validate(schema.updateProjets),  asyncHandler(authCtrl.updateProjets));
 router.patch('/users/:id/specimens',      verifyToken, requirePermission('administration'), validate(schema.updateSpecimens), asyncHandler(authCtrl.updateSpecimenAccess));
 // Remplace l'ancien PATCH /users/:id/reset-password, où l'admin tapait le
 // nouveau mot de passe lui-même (supprimé le 2026-12-02).

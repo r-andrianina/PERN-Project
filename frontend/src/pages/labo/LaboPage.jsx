@@ -400,7 +400,9 @@ export default function LaboPage() {
           <EmptyState
             icon={FlaskConical}
             title={t('laboPage.noManip')}
-            description={hasFilter ? t('laboPage.noResultsFilter') : t('laboPage.registerFirst')}
+            description={hasFilter ? t('laboPage.noResultsFilter')
+              : peut('labo.saisir') ? t('laboPage.registerFirst')
+              : t('laboPage.noneYetReadOnly')}
             action={!hasFilter && peut('labo.saisir')
               ? { label: t('laboPage.newManip'), icon: Plus, onClick: () => navigate('/labo/nouvelle') }
               : undefined

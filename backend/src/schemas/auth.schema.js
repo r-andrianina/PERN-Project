@@ -61,6 +61,12 @@ const updateSpecimens = z.object({
   specimensAutorises: specimensEnum,
 });
 
+// Projets d'un compte cloisonné (2026-12-17) : la liste COMPLÈTE, qui
+// remplace l'ancienne. Un tableau vide retire l'utilisateur de tous ses projets.
+const updateProjets = z.object({
+  projetIds: z.array(z.number().int().positive()).max(1000),
+});
+
 const changePassword = z.object({
   currentPassword: z.string().min(1, 'Mot de passe actuel requis'),
   newPassword:     passwordStr,
@@ -72,6 +78,6 @@ const verifierLien  = z.object({ code: z.string().min(20).max(100) });
 const utiliserLien  = z.object({ code: z.string().min(20).max(100), password: passwordStr });
 
 module.exports = {
-  login, register, createUser, updateUser, activateUser, updateSpecimens, changePassword,
+  login, register, createUser, updateUser, activateUser, updateSpecimens, updateProjets, changePassword,
   demandeReinit, verifierLien, utiliserLien,
 };

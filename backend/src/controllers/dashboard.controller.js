@@ -8,22 +8,32 @@ const { Prisma } = require('@prisma/client');
 const { getAccessibleProjetIds, projetScopeWhere } = require('../utils/access');
 const { libelleTaxonomie, TAXONOMIE_INCLUDE } = require('../utils/taxonomyResolve');
 
-// Génère les 6 derniers mois (du plus ancien au plus récent)
-function derniersMois(n = 6) {
+// Les cinq types de spécimens : modèle Prisma, table SQL, clé dans `totaux`.
+const TYPES_SPECIMEN = [
+  { type: 'moustique',  modele: 'moustique',  table: 'moustiques',  cle: 'moustiques' },
+  { type: 'tique',      modele: 'tique',      table: 'tiques',      cle: 'tiques' },
+  { type: 'puce',       modele: 'puce',       table: 'puces',       cle: 'puces' },
+  { type: 'phlebotome', modele: 'phlebotome', table: 'phlebotomes', cle: 'phlebotomes' },
+  { type: 'culicoide',  modele: 'culicoide',  table: 'culicoides',  cle: 'culicoides' },
+];
+
+// Clé "AAAA-MM" construite sur les composantes LOCALES, jamais via
+// toISOString() (corrigé le 2026-09-16). En UTC+3 — le fuseau de Madagascar —
+// toISOString() ramène minuit local du 1er au 31 du mois précédent à 21 h :
+// chaque barre du graphique portait alors l'étiquette du mois suivant ses
+// données, et le mois courant n'apparaissait jamais.
+function cleMois(d) {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+}
+
+// Les n mois se terminant par `finKey` ("AAAA-MM"), du plus ancien au plus récent.
+function moisJusqua(finKey, n = 12) {
+  const [annee, moisFin] = finKey.split('-').map(Number);
   const mois = [];
   for (let i = n - 1; i >= 0; i--) {
-    const d = new Date();
-    d.setDate(1);
-    d.setMonth(d.getMonth() - i);
-    d.setHours(0, 0, 0, 0);
+    const d = new Date(annee, moisFin - 1 - i, 1, 0, 0, 0, 0);
     mois.push({
-      // Clé construite sur les composantes LOCALES, jamais via toISOString()
-      // (corrigé le 2026-09-16). La date est minuit LOCAL du 1er du mois ; en
-      // UTC+3 — le fuseau de Madagascar — toISOString() le ramène au 31 du
-      // mois précédent à 21 h, et la clé désignait donc le MOIS D'AVANT.
-      // Conséquence : chaque barre du graphique portait l'étiquette du mois
-      // suivant ses données, et le mois courant n'apparaissait jamais.
-      key:   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`, // "2025-11"
+      key:   cleMois(d),                                                       // "2025-11"
       label: d.toLocaleDateString('fr-FR', { month: 'short', year: '2-digit' }), // "nov. 25"
       date:  d,
     });
@@ -49,6 +59,10 @@ const getStats = async (req, res) => {
   // bypassent le cloisonnement de toute façon.
   const projetIds   = await getAccessibleProjetIds(req.user.id, req.user.role);
   const scopeSpec   = projetScopeWhere(['localite', 'mission'], projetIds);
+  // Compte cloisonné rattaché à aucun projet (2026-12-17) : il ne voit que
+  // des zéros. Le drapeau permet à l'écran de le lui DIRE au lieu de laisser
+  // croire que la base est vide.
+  const aucunProjet = projetIds !== null && projetIds.length === 0;
   const scopeMission = projetIds === null ? {} : { projetId: { in: projetIds } };
   const scopeProjet  = projetIds === null ? {} : { id:        { in: projetIds } };
 
@@ -66,33 +80,16 @@ const getStats = async (req, res) => {
         )`;
 
   // ── Totaux scalaires + missions récentes (toujours fetchés) ──
-  const [
-    totalProjets,
-    totalMissions,
-    aggMoustiques,
-    aggTiques,
-    aggPuces,
-    aggPhlebotomes,
-    aggCulicoides,
-    missionsRecentes,
-  ] = await Promise.all([
+  //
+  // Deux comptes par type (2026-12-17) : les INDIVIDUS (somme de `nombre`,
+  // dans totaux.<type>) et les FICHES (lignes, dans totaux.fiches.<type>).
+  // Le tableau de bord n'affichait que les individus alors que les listes et
+  // la carte comptent des fiches : un visiteur lisait ici 1 566 moustiques et
+  // 475 dans la liste, sans rien pour relier les deux.
+  const typesVus = TYPES_SPECIMEN.filter((t) => autorises.includes(t.type));
+  const [totalProjets, totalMissions, missionsRecentes, ...aggs] = await Promise.all([
     prisma.projet.count({ where: scopeProjet }),
     prisma.mission.count({ where: scopeMission }),
-    autorises.includes('moustique')
-      ? prisma.moustique.aggregate({ _sum: { nombre: true }, where: scopeSpec })
-      : null,
-    autorises.includes('tique')
-      ? prisma.tique.aggregate({ _sum: { nombre: true }, where: scopeSpec })
-      : null,
-    autorises.includes('puce')
-      ? prisma.puce.aggregate({ _sum: { nombre: true }, where: scopeSpec })
-      : null,
-    autorises.includes('phlebotome')
-      ? prisma.phlebotome.aggregate({ _sum: { nombre: true }, where: scopeSpec })
-      : null,
-    autorises.includes('culicoide')
-      ? prisma.culicoide.aggregate({ _sum: { nombre: true }, where: scopeSpec })
-      : null,
     prisma.mission.findMany({
       where:   scopeMission,
       take:    6,
@@ -103,94 +100,60 @@ const getStats = async (req, res) => {
         _count: { select: { localites: true } },
       },
     }),
+    ...typesVus.map((t) => prisma[t.modele].aggregate({
+      _sum: { nombre: true }, _count: { _all: true }, where: scopeSpec,
+    })),
   ]);
 
-  const totaux = {
-    projets:    totalProjets,
-    missions:   totalMissions,
-    moustiques: autorises.includes('moustique') ? Number(aggMoustiques._sum.nombre ?? 0) : null,
-    tiques:     autorises.includes('tique')     ? Number(aggTiques._sum.nombre     ?? 0) : null,
-    puces:      autorises.includes('puce')      ? Number(aggPuces._sum.nombre      ?? 0) : null,
-    phlebotomes: autorises.includes('phlebotome') ? Number(aggPhlebotomes._sum.nombre ?? 0) : null,
-    culicoides:  autorises.includes('culicoide')  ? Number(aggCulicoides._sum.nombre  ?? 0) : null,
-  };
+  const totaux = { projets: totalProjets, missions: totalMissions, fiches: {} };
+  for (const t of TYPES_SPECIMEN) {
+    totaux[t.cle] = null;
+    totaux.fiches[t.cle] = null;
+  }
+  typesVus.forEach((t, i) => {
+    totaux[t.cle]        = Number(aggs[i]._sum.nombre ?? 0);
+    totaux.fiches[t.cle] = aggs[i]._count._all;
+  });
 
   if (autorises.length === 0) {
-    return res.json({ parMois: [], topEspeces: [], autorises: [], totaux, missionsRecentes });
+    return res.json({ parMois: [], periode: null, topEspeces: [], autorises: [], totaux, missionsRecentes, aucunProjet });
   }
 
-  const mois    = derniersMois(6);
+  // ── Collectes par mois ───────────────────────────────────────
+  //
+  // Douze mois qui s'arrêtent au DERNIER mois où quelque chose a été collecté
+  // (2026-12-17), et non plus les 6 mois avant aujourd'hui : entre deux
+  // campagnes, la fenêtre glissante tombait sur des mois vides et le graphique
+  // principal affichait « aucune donnée » alors que la base en était pleine.
+  // Jamais au-delà du mois courant (une date de collecte saisie dans le futur
+  // ne doit pas décaler toute la fenêtre).
+  //
+  // Les noms de table viennent de TYPES_SPECIMEN, jamais de la requête :
+  // Prisma.raw n'y reçoit donc aucune donnée utilisateur.
+  const derniers = await Promise.all(typesVus.map((t) => prisma.$queryRaw`
+    SELECT TO_CHAR(MAX(COALESCE(date_collecte, created_at)), 'YYYY-MM') AS mois
+    FROM ${Prisma.raw(t.table)}
+    WHERE TRUE ${filtreProjetSql}
+  `));
+  const moisCourant = cleMois(new Date());
+  const dernierMois = derniers.map((r) => r[0]?.mois).filter(Boolean).sort().pop();
+  const finFenetre  = dernierMois && dernierMois < moisCourant ? dernierMois : moisCourant;
+
+  const mois    = moisJusqua(finFenetre, 12);
   const dateMin = mois[0].date;
 
-  // ── Collectes par mois pour chaque type autorisé ─────────────
-  const rawQueries = [];
-
-  if (autorises.includes('moustique')) {
-    rawQueries.push(
-      prisma.$queryRaw`
-        SELECT TO_CHAR(DATE_TRUNC('month', COALESCE(date_collecte, created_at)), 'YYYY-MM') AS mois,
-               COALESCE(SUM(nombre), 0)::int AS total
-        FROM moustiques
-        WHERE COALESCE(date_collecte, created_at) >= ${dateMin}
-        ${filtreProjetSql}
-        GROUP BY 1
-      `.then(rows => ({ type: 'moustique', rows }))
-    );
-  }
-  if (autorises.includes('tique')) {
-    rawQueries.push(
-      prisma.$queryRaw`
-        SELECT TO_CHAR(DATE_TRUNC('month', COALESCE(date_collecte, created_at)), 'YYYY-MM') AS mois,
-               COALESCE(SUM(nombre), 0)::int AS total
-        FROM tiques
-        WHERE COALESCE(date_collecte, created_at) >= ${dateMin}
-        ${filtreProjetSql}
-        GROUP BY 1
-      `.then(rows => ({ type: 'tique', rows }))
-    );
-  }
-  if (autorises.includes('puce')) {
-    rawQueries.push(
-      prisma.$queryRaw`
-        SELECT TO_CHAR(DATE_TRUNC('month', COALESCE(date_collecte, created_at)), 'YYYY-MM') AS mois,
-               COALESCE(SUM(nombre), 0)::int AS total
-        FROM puces
-        WHERE COALESCE(date_collecte, created_at) >= ${dateMin}
-        ${filtreProjetSql}
-        GROUP BY 1
-      `.then(rows => ({ type: 'puce', rows }))
-    );
-  }
-  if (autorises.includes('phlebotome')) {
-    rawQueries.push(
-      prisma.$queryRaw`
-        SELECT TO_CHAR(DATE_TRUNC('month', COALESCE(date_collecte, created_at)), 'YYYY-MM') AS mois,
-               COALESCE(SUM(nombre), 0)::int AS total
-        FROM phlebotomes
-        WHERE COALESCE(date_collecte, created_at) >= ${dateMin}
-        ${filtreProjetSql}
-        GROUP BY 1
-      `.then(rows => ({ type: 'phlebotome', rows }))
-    );
-  }
-  if (autorises.includes('culicoide')) {
-    rawQueries.push(
-      prisma.$queryRaw`
-        SELECT TO_CHAR(DATE_TRUNC('month', COALESCE(date_collecte, created_at)), 'YYYY-MM') AS mois,
-               COALESCE(SUM(nombre), 0)::int AS total
-        FROM culicoides
-        WHERE COALESCE(date_collecte, created_at) >= ${dateMin}
-        ${filtreProjetSql}
-        GROUP BY 1
-      `.then(rows => ({ type: 'culicoide', rows }))
-    );
-  }
-
-  const rawResults = await Promise.all(rawQueries);
+  const rawResults = await Promise.all(typesVus.map((t) => prisma.$queryRaw`
+    SELECT TO_CHAR(DATE_TRUNC('month', COALESCE(date_collecte, created_at)), 'YYYY-MM') AS mois,
+           COALESCE(SUM(nombre), 0)::int AS total
+    FROM ${Prisma.raw(t.table)}
+    WHERE COALESCE(date_collecte, created_at) >= ${dateMin}
+    ${filtreProjetSql}
+    GROUP BY 1
+  `.then((rows) => ({ type: t.type, rows }))));
 
   // Construire le tableau parMois en remplissant les mois sans données
   const parMois = mois.map(m => {
-    const entry = { mois: m.label };
+    const entry = { mois: m.label, cle: m.key };
     autorises.forEach(t => { entry[t] = 0; });
     return entry;
   });
@@ -201,6 +164,8 @@ const getStats = async (req, res) => {
       if (idx !== -1) parMois[idx][type] = Number(row.total);
     });
   });
+  const periode = { debut: mois[0].key, fin: mois[mois.length - 1].key };
+
 
   // ── Top 5 espèces toutes collections confondues ──────────────
   const topQueries = [];
@@ -290,7 +255,7 @@ const getStats = async (req, res) => {
     .sort((a, b) => b.total - a.total)
     .slice(0, 8);
 
-  return res.json({ parMois, topEspeces, autorises, totaux, missionsRecentes });
+  return res.json({ parMois, periode, topEspeces, autorises, totaux, missionsRecentes, aucunProjet });
 };
 
 // GET /api/v1/dashboard/admin-stats  (admin uniquement)

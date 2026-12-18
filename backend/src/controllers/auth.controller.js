@@ -2,6 +2,7 @@
 
 const bcrypt     = require('bcryptjs');
 const prisma     = require('../config/prisma');
+const AppError   = require('../utils/AppError');
 const sseManager = require('../utils/sseManager');
 const { logAudit, ACTIONS } = require('../utils/audit');
 const { invalidateSpecimenCache, invalidateUserStatus } = require('../middlewares/auth.middleware');
@@ -16,6 +17,18 @@ const USER_SELECT = {
   specimensAutorises: true,
   reinitDemandeeAt: true,
 };
+
+// La liste d'administration montre aussi les projets de chaque compte
+// (2026-12-17) : un visiteur ou un opérateur sans projet ne voit rien, et
+// rien ne le signalait. USER_SELECT reste court — il sert aussi à /me.
+const USER_LIST_SELECT = {
+  ...USER_SELECT,
+  projetsMembre: {
+    select:  { projet: { select: { id: true, code: true, nom: true } } },
+    orderBy: { projet: { code: 'asc' } },
+  },
+};
+const avecProjets = ({ projetsMembre, ...u }) => ({ ...u, projets: (projetsMembre || []).map((m) => m.projet) });
 
 // Depuis le 2026-12-10, le jeton part dans un cookie HttpOnly
 // (utils/sessionCookie.js) : les réponses ne renvoient plus que `expiresAt`.
@@ -217,7 +230,7 @@ const listUsers = async (req, res) => {
   const { page, limit, search, role, statut } = req.query;
 
   if (page === undefined) {
-    const users = await prisma.user.findMany({ select: USER_SELECT, orderBy: TRI_UTILISATEURS });
+    const users = (await prisma.user.findMany({ select: USER_LIST_SELECT, orderBy: TRI_UTILISATEURS })).map(avecProjets);
     return res.json({
       total:      users.length,
       en_attente: users.filter(u => !u.actif),
@@ -250,11 +263,13 @@ const listUsers = async (req, res) => {
   }
 
   const [items, total, parRole, parStatut, enAttente] = await Promise.all([
-    prisma.user.findMany({ where, select: USER_SELECT, orderBy: TRI_UTILISATEURS, skip: (p - 1) * l, take: l }),
+    prisma.user.findMany({ where, select: USER_LIST_SELECT, orderBy: TRI_UTILISATEURS, skip: (p - 1) * l, take: l })
+      .then((liste) => liste.map(avecProjets)),
     prisma.user.count({ where }),
     prisma.user.groupBy({ by: ['role'],  _count: { _all: true } }),
     prisma.user.groupBy({ by: ['actif'], _count: { _all: true } }),
-    prisma.user.findMany({ where: { actif: false }, select: USER_SELECT, orderBy: { createdAt: 'desc' } }),
+    prisma.user.findMany({ where: { actif: false }, select: USER_LIST_SELECT, orderBy: { createdAt: 'desc' } })
+      .then((liste) => liste.map(avecProjets)),
   ]);
 
   const nombreParRole = Object.fromEntries(parRole.map(r => [r.role, r._count._all]));
@@ -428,6 +443,58 @@ const updateSpecimenAccess = async (req, res) => {
 };
 
 // =============================================================
+//  PROJETS D'UN UTILISATEUR (2026-12-17)
+// =============================================================
+//
+// Remplace d'un coup la liste des projets dont le compte est membre. Avant,
+// l'affectation ne se faisait que depuis la fiche de chaque projet : créer un
+// visiteur obligeait à faire le tour des projets, et un compte oublié ne
+// voyait rien sans que personne le remarque.
+//
+// Un compte inactif peut être affecté (on prépare l'accès avant d'activer),
+// contrairement à POST /projets/:id/membres. Pour les rôles qui voient tout
+// (BYPASS_ROLES) l'appartenance n'a pas d'effet, mais elle reste enregistrée
+// — elle redevient utile si le rôle change.
+const updateProjets = async (req, res) => {
+  const id = parseInt(req.params.id, 10);
+  const projetIds = [...new Set(req.body.projetIds)];
+
+  const [user, existants] = await Promise.all([
+    prisma.user.findUnique({ where: { id }, select: { id: true } }),
+    prisma.projet.findMany({ where: { id: { in: projetIds } }, select: { id: true } }),
+  ]);
+  if (!user) throw AppError.notFound('Utilisateur introuvable');
+  if (existants.length !== projetIds.length) {
+    const connus = new Set(existants.map((p) => p.id));
+    throw AppError.badRequest(`Projet(s) introuvable(s) : ${projetIds.filter((p) => !connus.has(p)).join(', ')}`);
+  }
+
+  const avant = (await prisma.membreProjet.findMany({ where: { userId: id }, select: { projetId: true } }))
+    .map((m) => m.projetId);
+  const ajouts    = projetIds.filter((p) => !avant.includes(p));
+  const retraits  = avant.filter((p) => !projetIds.includes(p));
+
+  await prisma.$transaction([
+    prisma.membreProjet.deleteMany({ where: { userId: id, projetId: { in: retraits } } }),
+    prisma.membreProjet.createMany({
+      data: ajouts.map((projetId) => ({ projetId, userId: id, addedById: req.user.id })),
+      skipDuplicates: true,
+    }),
+  ]);
+
+  if (ajouts.length || retraits.length) {
+    await logAudit({
+      req, action: ACTIONS.UPDATE, entity: 'User', entityId: id,
+      oldValues: { projetIds: [...avant].sort((a, b) => a - b) },
+      newValues: { projetIds: [...projetIds].sort((a, b) => a - b) },
+    });
+  }
+
+  const maj = await prisma.user.findUnique({ where: { id }, select: USER_LIST_SELECT });
+  return res.json({ message: 'Projets mis à jour', user: avecProjets(maj), ajouts: ajouts.length, retraits: retraits.length });
+};
+
+// =============================================================
 //  DELETE USER
 // =============================================================
 
@@ -517,7 +584,7 @@ const kickUser = async (req, res) => {
 module.exports = {
   register, login, logout, me, refresh,
   listUsers, createUser, updateUser,
-  activateUser, updateSpecimenAccess,
+  activateUser, updateSpecimenAccess, updateProjets,
   deleteUser, changePassword,
   getPresence, kickUser,
 };

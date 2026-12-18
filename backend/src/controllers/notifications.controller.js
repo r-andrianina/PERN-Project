@@ -10,41 +10,48 @@
 const prisma      = require('../config/prisma');
 const sseManager  = require('../utils/sseManager');
 
-// Une notification concerne les actions des AUTRES utilisateurs
-// (on ne se notifie pas soi-même de ses propres actions).
-// Entités d'audit qui ne sont PAS de l'activité à diffuser.
-// `Auth` porte les connexions et les tentatives échouées (2026-09-14) : ce sont
-// des données de sécurité, consultables par les admins via
-// /dictionnaire/audit-logs. Les laisser passer ici noierait le flux sous une
-// ligne par personne et par jour, et ferait fuiter vers tous les utilisateurs
-// les tentatives échouées sur les comptes de leurs collègues.
-const ENTITES_HORS_FLUX = ['Auth'];
+const { filtreActivite } = require('../utils/activiteScope');
 
-const othersWhere = (userId) => ({
-  AND: [
-    { entity: { notIn: ENTITES_HORS_FLUX } },
-    {
-      OR: [
-        { userId: { not: userId } },
-        { userId: null },
-      ],
-    },
-  ],
-});
+// Une notification concerne les actions des AUTRES utilisateurs (on ne se
+// notifie pas soi-même de ses propres actions), DANS LE PÉRIMÈTRE de
+// l'utilisateur (2026-12-17, cf. utils/activiteScope.js). Avant, ce filtre
+// était le seul : tout compte lisait l'activité de toute l'application.
+//
+// Retourne null quand l'utilisateur n'a pas de flux (visiteur).
+const fluxWhere = async (user) => {
+  const perimetre = await filtreActivite(user);
+  if (!perimetre) return null;
+  return {
+    AND: [
+      perimetre,
+      { OR: [{ userId: { not: user.id } }, { userId: null }] },
+    ],
+  };
+};
 
-// Nombre de notifications non lues POUR CET UTILISATEUR : les logs des autres
-// qui n'ont aucune ligne NotificationRead à son nom.
-const unreadCountFor = (userId) =>
-  prisma.auditLog.count({
-    where: { ...othersWhere(userId), reads: { none: { userId } } },
-  });
+// Nombre de notifications non lues POUR CET UTILISATEUR : les logs de son
+// flux qui n'ont aucune ligne NotificationRead à son nom.
+const unreadCountFor = async (user) => {
+  const where = await fluxWhere(user);
+  if (!where) return 0;
+  return prisma.auditLog.count({ where: { ...where, reads: { none: { userId: user.id } } } });
+};
+
+// Champs renvoyés à l'écran. Les valeurs avant/après (oldValues, newValues,
+// metadata) n'en font PAS partie : l'écran ne les affiche pas, et elles
+// contenaient des e-mails, des rôles, des contenus de fiches. Le détail reste
+// consultable par les administrateurs dans /dictionnaire/audit-logs.
+const CHAMPS_FLUX = {
+  id: true, action: true, entity: true, entityId: true, userId: true, createdAt: true,
+};
 
 const list = async (req, res) => {
   const userId = req.user.id;
   const limit  = Math.min(parseInt(req.query.limit)  || 20, 100);
   const offset = Math.max(parseInt(req.query.offset) || 0, 0);
 
-  const base   = othersWhere(userId);
+  const base = await fluxWhere(req.user);
+  if (!base) return res.json({ items: [], total: 0, unreadCount: 0 });
   const filter = { ...base };
 
   if (req.query.action) filter.action = req.query.action;
@@ -57,7 +64,8 @@ const list = async (req, res) => {
   const [rows, total, unreadCount] = await Promise.all([
     prisma.auditLog.findMany({
       where:   filter,
-      include: {
+      select: {
+        ...CHAMPS_FLUX,
         user:  { select: { id: true, prenom: true, nom: true } },
         // Ne récupère que la ligne de lecture de CET utilisateur (0 ou 1).
         reads: { where: { userId }, select: { id: true } },
@@ -67,7 +75,7 @@ const list = async (req, res) => {
       skip:    offset,
     }),
     prisma.auditLog.count({ where: filter }),
-    unreadCountFor(userId),
+    unreadCountFor(req.user),
   ]);
 
   // Expose un booléen isRead par utilisateur (contrat inchangé côté frontend)
@@ -97,8 +105,10 @@ const markAllRead = async (req, res) => {
   const userId = req.user.id;
 
   // Toutes les notifications encore non lues pour cet utilisateur.
+  const base = await fluxWhere(req.user);
+  if (!base) return res.json({ message: 'ok' });
   const rows = await prisma.auditLog.findMany({
-    where:  { ...othersWhere(userId), reads: { none: { userId } } },
+    where:  { ...base, reads: { none: { userId } } },
     select: { id: true },
   });
 
@@ -127,7 +137,7 @@ const stream = async (req, res) => {
 
   // Envoie le unreadCount actuel (par utilisateur) dès l'établissement de la connexion
   try {
-    const unreadCount = await unreadCountFor(userId);
+    const unreadCount = await unreadCountFor(req.user);
     res.write(`event: init\ndata: ${JSON.stringify({ unreadCount })}\n\n`);
   } catch { /* non bloquant */ }
 

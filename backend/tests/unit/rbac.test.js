@@ -57,6 +57,7 @@ describe('config/rbac — matrice des permissions', () => {
     'donnees.importer':    [true,  true,  true,     false, false],
     'donnees.exporter':    [true,  true,  true,     false, false],
     'utilisateurs.lister': [true,  true,  true,     false, false],
+    'activite.suivre':     [true,  true,  true,     true,  false],
     'donnees.supprimer':   [true,  false, false,    false, false],
     'administration':      [true,  false, false,    false, false],
   };

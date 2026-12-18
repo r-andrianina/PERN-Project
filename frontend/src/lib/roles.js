@@ -35,6 +35,7 @@ const DEFAULT_PERMISSIONS = {
   'donnees.importer':    GESTION,
   'donnees.exporter':    GESTION,
   'utilisateurs.lister': GESTION,
+  'activite.suivre':     SAISIE,
   'donnees.supprimer':   ADMIN,
   'administration':      ADMIN,
 };
