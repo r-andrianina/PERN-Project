@@ -29,6 +29,7 @@ const { countSpecimenRefs, findReferencedSpecimenIds, effacerHistorique } = requ
 const { getAccessibleProjetIds, canBypass, projetScopeWhere, assertProjetAccessible } = require('../utils/access');
 const { libelleTaxonomie, TAXONOMIE_INCLUDE } = require('../utils/taxonomyResolve');
 const { jourUTC, datesMethode } = require('../utils/nuitPiege');
+const { rechercheSpecimen } = require('../utils/rechercheListe');
 
 // Provenance de l'identification (audit 2026-12-09). Ces champs ne sont pas
 // des colonnes du spécimen : ils alimentent l'historique des déterminations.
@@ -43,7 +44,9 @@ const identificationFournie = (body) =>
  * @param {string}   config.labelLower           nom en minuscule pour les messages (ex: 'moustique')
  * @param {string}   config.refsKey              clé attendue par countSpecimenRefs (ex: 'moustique', 'autre')
  * @param {object}   config.includeBase          objet `include` Prisma (propre à chaque type)
- * @param {function} config.searchClauses        (search: string) => tableau de clauses OR Prisma
+ * @param {function} [config.searchClauses]      (search: string) => tableau de clauses OR Prisma.
+ *   Absent : recherche commune par mots (utils/rechercheListe.js), qui couvre
+ *   toute la lignée du taxon, la localité et la mission.
  * @param {boolean}  config.taxonomieRequired     la taxonomie est-elle obligatoire à la création ?
  * @param {string|null} config.taxoType          si non-null, vérifie que taxonomie.type === taxoType
  * @param {boolean}  config.hasHoteId            le modèle a-t-il un champ hoteId ?
@@ -88,7 +91,7 @@ function createSpecimenService(config) {
     };
   };
 
-  const buildWhere = ({ methodeId, missionId, taxonomieId, typeSpecimenId, hoteId, sexe, search }) => {
+  const buildWhere = async ({ methodeId, missionId, taxonomieId, typeSpecimenId, hoteId, sexe, search }) => {
     const where = {};
     if (methodeId)                         where.methodeId      = parseInt(methodeId);
     if (taxonomieId)                       where.taxonomieId    = parseInt(taxonomieId);
@@ -97,7 +100,13 @@ function createSpecimenService(config) {
     // Fiche d'un hôte : ses tiques / puces (2026-12-02).
     if (hasHoteId && hoteId)               where.hoteId         = parseInt(hoteId);
     if (missionId)                         where.methode        = { localite: { missionId: parseInt(missionId) } };
-    if (search) where.OR = searchClauses(search);
+    if (search) {
+      if (searchClauses) where.OR = searchClauses(search);
+      else {
+        const mots = await rechercheSpecimen(search);
+        if (mots) where.AND = [...(where.AND || []), ...mots];
+      }
+    }
     return where;
   };
 
@@ -118,7 +127,7 @@ function createSpecimenService(config) {
     const { page, limit } = query;
     const pageNum  = Math.max(parseInt(page)  || 1, 1);
     const limitNum = Math.min(parseInt(limit) || 50, 200);
-    const where = await applyProjectScope(buildWhere(query), user);
+    const where = await applyProjectScope(await buildWhere(query), user);
 
     const [total, items] = await prisma.$transaction([
       db().count({ where }),
@@ -463,7 +472,7 @@ function createSpecimenService(config) {
     if (Array.isArray(ids) && ids.length) {
       where = { id: { in: ids.map(Number).filter(Number.isInteger) } };
     } else if (filters && typeof filters === 'object') {
-      where = buildWhere(filters);
+      where = await buildWhere(filters);
       if (Object.keys(where).length === 0) {
         throw AppError.badRequest('Au moins un filtre est requis pour éviter une suppression totale accidentelle');
       }

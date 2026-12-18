@@ -1,12 +1,13 @@
 import { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Plus, Download, Search, X, Trash2, Square, CheckSquare } from 'lucide-react';
+import { Plus, Download, Trash2, Square, CheckSquare } from 'lucide-react';
 import { Card, Button, Badge, EmptyState, PageHeader, Spinner, Pagination, DataTable } from '../../components/ui';
 import { useApiQuery } from '../../hooks';
 import { exportBlob, exportDate } from '../../api/exportBlob';
 import api from '../../api/axios';
 import { dialog } from '../../lib/dialog';
 import SpecimenIcon from '../../components/SpecimenIcon';
+import SpecimenSearchBar from '../../components/SpecimenSearchBar';
 import { formatGorgement } from '../../utils/gorgement';
 import { formatTrancheHoraire } from '../../utils/trancheHoraire';
 import { taxoLabel } from '../../utils/taxoLabel';
@@ -183,7 +184,8 @@ export default function MoustiquesPage() {
   // Vider la sélection quand le filtre change
   useEffect(() => { setSelectedIds(new Set()); }, [debounced]);
 
-  const { data, loading } = useApiQuery('/moustiques', {
+  const { data, loading, fetching } = useApiQuery('/moustiques', {
+    garderPrecedent: true,
     params: { page, limit, search: debounced || undefined },
     deps: [page, limit, debounced, refreshKey],
   });
@@ -288,6 +290,9 @@ export default function MoustiquesPage() {
 
   const hasSelection = selectedIds.size > 0;
   const hasFilter    = debounced.length > 0;
+  // Liste pas encore à jour de la saisie : `total` est celui de la recherche
+  // précédente (la liste reste affichée pendant le chargement).
+  const rechercheEnCours = search.trim() !== debounced.trim() || fetching;
 
   return (
     <div className="space-y-5">
@@ -333,26 +338,12 @@ export default function MoustiquesPage() {
           <div className="px-4 py-3 border-b border-border space-y-2">
 
             {/* Ligne 1 : champ de recherche + compteur */}
-            <div className="flex items-center gap-3">
-              <div className="flex items-center gap-2.5 flex-1 border border-border-strong rounded-xl px-3.5 py-2 bg-surface-2 focus-within:bg-surface focus-within:border-primary transition-all">
-                <Search size={14} className="text-fg-subtle flex-shrink-0" />
-                <input
-                  type="text"
-                  placeholder={t('specimenList.searchPlaceholder')}
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  className="flex-1 text-sm bg-transparent border-none outline-none text-fg placeholder-fg-subtle"
-                />
-                {search && (
-                  <button onClick={() => setSearch('')} className="text-fg-subtle hover:text-fg-muted">
-                    <X size={14} />
-                  </button>
-                )}
-              </div>
-              <span className="text-xs text-fg-subtle whitespace-nowrap font-medium">
-                {interpolate(t('specimenList.resultsCount'), { n: total })}
-              </span>
-            </div>
+            <SpecimenSearchBar
+              value={search}
+              onChange={setSearch}
+              total={total}
+              enCours={rechercheEnCours}
+            />
 
             {/* Ligne 2 : actions bulk — visibles uniquement aux admins */}
             {isAdmin && (hasSelection || hasFilter) && (
@@ -406,7 +397,7 @@ export default function MoustiquesPage() {
                     variant="ghost"
                     size="sm"
                     icon={Trash2}
-                    disabled={bulkDeleting || total === 0}
+                    disabled={bulkDeleting || rechercheEnCours || total === 0}
                     onClick={handleDeleteFiltered}
                     className="text-danger hover:bg-danger/10 hover:text-danger"
                   >

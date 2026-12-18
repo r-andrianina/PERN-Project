@@ -16,11 +16,12 @@
 
 import { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Plus, Download, Search, X } from 'lucide-react';
+import { Plus, Download } from 'lucide-react';
 import { Card, Button, EmptyState, PageHeader, Spinner, Pagination, DataTable } from './ui';
 import { useApiQuery } from '../hooks';
 import { exportBlob, exportDate } from '../api/exportBlob';
 import SpecimenIcon from './SpecimenIcon';
+import SpecimenSearchBar from './SpecimenSearchBar';
 import { useT, interpolate } from '../lib/i18n';
 import { sortRows } from '../utils/specimenSort';
 import { usePeut } from '../hooks/usePeut';
@@ -67,7 +68,8 @@ export default function SpecimenListPage({ type, pluriel, titreCle, videCle, col
     return () => clearTimeout(tid);
   }, [search]);
 
-  const { data, loading } = useApiQuery(`/${pluriel}`, {
+  const { data, loading, fetching } = useApiQuery(`/${pluriel}`, {
+    garderPrecedent: true,
     params: { page, limit, search: debounced || undefined },
     deps: [page, limit, debounced, rechargement],
   });
@@ -79,6 +81,7 @@ export default function SpecimenListPage({ type, pluriel, titreCle, videCle, col
   const suppression = useSuppressionGroupee({
     actif: suppressionGroupee && peut('donnees.supprimer'), // comme DELETE /<pluriel>/bulk
     pluriel, rows, total, recherche: debounced,
+    aJour: search.trim() === debounced.trim() && !fetching,
     apresSuppression: () => setRechargement((k) => k + 1),
   });
   const COLUMNS = suppression.avecCases(colonnes(t));
@@ -124,26 +127,12 @@ export default function SpecimenListPage({ type, pluriel, titreCle, videCle, col
 
           {/* Barre de recherche */}
           <div className="px-4 py-3 border-b border-border">
-          <div className="flex items-center gap-3">
-            <div className="flex items-center gap-2.5 flex-1 border border-border-strong rounded-xl px-3.5 py-2 bg-surface-2 focus-within:bg-surface focus-within:border-primary transition-all">
-              <Search size={14} className="text-fg-subtle flex-shrink-0" />
-              <input
-                type="text"
-                placeholder={t('specimenList.searchPlaceholder')}
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                className="flex-1 text-sm bg-transparent border-none outline-none text-fg placeholder-fg-subtle"
-              />
-              {search && (
-                <button onClick={() => setSearch('')} className="text-fg-subtle hover:text-fg-muted">
-                  <X size={14} />
-                </button>
-              )}
-            </div>
-            <span className="text-xs text-fg-subtle whitespace-nowrap font-medium">
-              {interpolate(t('specimenList.resultsCount'), { n: total })}
-            </span>
-          </div>
+          <SpecimenSearchBar
+            value={search}
+            onChange={setSearch}
+            total={total}
+            enCours={search.trim() !== debounced.trim() || fetching}
+          />
           {suppression.barre}
           </div>
 

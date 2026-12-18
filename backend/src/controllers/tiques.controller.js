@@ -48,12 +48,6 @@ const service = createSpecimenService({
   labelLower: 'tique',
   refsKey: 'tique',
   includeBase,
-  searchClauses: (search) => [
-    { taxonomie: { nom: { contains: search, mode: 'insensitive' } } },
-    { taxonomie: { parent: { nom: { contains: search, mode: 'insensitive' } } } },
-    { idTerrain: { contains: search, mode: 'insensitive' } },
-    { notes:     { contains: search, mode: 'insensitive' } },
-  ],
   taxonomieRequired: true,
   taxoType: 'tique',
   hasHoteId: true,
